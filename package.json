@@ -1,0 +1,19 @@
+{
+  "name": "serey-ai",
+  "version": "0.1.0",
+  "description": "Serey AI service",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "@ai-sdk/xai": "^5.0.52",
+    "ai": "^7.0.184",
+    "zod": "^4.6.7"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  }
+}
