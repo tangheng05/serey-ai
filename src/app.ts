@@ -2,7 +2,10 @@ import { Hono } from 'hono'
 import type { LanguageModel } from 'ai'
 import type { Config } from './config.ts'
 import type { Db } from './db/client.ts'
+import type { Pack } from './packs/types.ts'
+import { requireServiceKey } from './auth/service-key.ts'
 import { health } from './routes/health.ts'
+import { chatRoute } from './routes/chat.ts'
 
 export type AppDeps = {
   config: Config
@@ -10,10 +13,13 @@ export type AppDeps = {
   model?: (id: string) => LanguageModel
   fetch?: typeof fetch
   now?: () => number
+  packs?: Pack[]
 }
 
-export function createApp(_deps: AppDeps): Hono {
+export function createApp(deps: AppDeps): Hono {
   const app = new Hono()
   app.route('/', health)
+  app.use('/v1/*', requireServiceKey(deps.config.serviceKey))
+  app.route('/', chatRoute(deps))
   return app
 }

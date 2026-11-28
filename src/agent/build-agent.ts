@@ -1,6 +1,7 @@
 import { ToolLoopAgent, type ToolSet } from 'ai'
 import { createXai } from '@ai-sdk/xai'
 import type { AppDeps } from '../app.ts'
+import type { Config } from '../config.ts'
 import type { Identity } from '../auth/identity.ts'
 import type { Lang, Pack, ToolContext } from '../packs/types.ts'
 import { searchKnowledgeTool } from '../tools/search-knowledge.ts'
@@ -15,10 +16,12 @@ export type AgentInput = {
   conversationId: string
 }
 
+export const modelId = (pack: Pack, config: Config) => pack.model ?? config.defaultModel
+
 export function buildAgent(input: AgentInput, deps: AppDeps) {
   const { pack, identity, lang, page, communityId, conversationId } = input
   const { config } = deps
-  const id = pack.model ?? config.defaultModel
+  const id = modelId(pack, config)
   const model = deps.model?.(id) ?? createXai({ apiKey: config.xaiApiKey })(id)
   const ctx: ToolContext = { identity, lang, page, communityId, config, fetch: deps.fetch ?? globalThis.fetch }
 
@@ -30,6 +33,8 @@ export function buildAgent(input: AgentInput, deps: AppDeps) {
     tools,
     toolApproval: pack.toolApproval,
     experimental_toolApprovalSecret: config.toolApprovalSecret,
+    // The chat route logs errors; the SDK default prints raw errors, request bodies included.
+    onError: () => {},
     providerOptions: {
       xai: {
         promptCacheKey: conversationId,
