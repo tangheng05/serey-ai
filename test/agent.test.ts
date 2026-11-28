@@ -6,6 +6,7 @@ import { buildInstructions } from '../src/agent/instructions.ts'
 import type { Config } from '../src/config.ts'
 import type { Pack } from '../src/packs/types.ts'
 import type { AppDeps } from '../src/app.ts'
+import type { Db } from '../src/db/client.ts'
 
 const config = {
   xaiApiKey: 'key',
@@ -61,7 +62,7 @@ function setup(p: Pack = pack) {
   }) as unknown as typeof fetch
   const deps: AppDeps = {
     config,
-    db: null,
+    db: {} as Db,
     fetch: fakeFetch,
     model: (id) => {
       ids.push(id)

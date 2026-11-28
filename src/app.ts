@@ -1,10 +1,8 @@
 import { Hono } from 'hono'
 import type { LanguageModel } from 'ai'
 import type { Config } from './config.ts'
+import type { Db } from './db/client.ts'
 import { health } from './routes/health.ts'
-
-// Placeholder until the postgres client type lands.
-export type Db = unknown
 
 export type AppDeps = {
   config: Config

@@ -8,7 +8,8 @@
     "test": "node --test",
     "typecheck": "tsc --noEmit",
     "knowledge:sync": "node --env-file-if-exists=.env scripts/sync-knowledge.ts",
-    "knowledge:create-collection": "node --env-file-if-exists=.env scripts/create-collection.ts"
+    "knowledge:create-collection": "node --env-file-if-exists=.env scripts/create-collection.ts",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.ts"
   },
   "license": "UNLICENSED",
   "type": "module",
