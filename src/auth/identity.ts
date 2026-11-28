@@ -23,10 +23,7 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex')
 
 async function call(deps: Deps, jwt: string, method: string, path: string): Promise<any> {
   const { config } = deps
-  const header = config.sereyApiTokenHeader
-  const headers: Record<string, string> = {
-    [header]: header.toLowerCase() === 'authorization' ? `Bearer ${jwt}` : jwt,
-  }
+  const headers: Record<string, string> = { [config.sereyApiTokenHeader]: `Bearer ${jwt}` }
   if (config.sereyInternalProxySecret) headers['x-internal-proxy-secret'] = config.sereyInternalProxySecret
   const res = await deps.fetch(`${config.sereyApiUrl}${path}`, { method, headers })
   if (res.status === 401) throw new SessionExpiredError()

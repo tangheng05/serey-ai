@@ -77,11 +77,11 @@ test('jwt resolves to user, sends headers, and caches for 10 minutes', async () 
   assert.equal(calls.length, first * 2)
 })
 
-test('custom token header carries the raw jwt', async () => {
+test('custom token header carries a Bearer jwt', async () => {
   const { f, calls } = fakeFetch()
-  const config = loadConfig({ ...env, SEREY_API_TOKEN_HEADER: 'x-token' })
+  const config = loadConfig({ ...env, SEREY_API_TOKEN_HEADER: 'x-api-token' })
   await resolveIdentity({ jwt: 'jwt-b', ip: 'x' }, { config, fetch: f, now: () => 0 })
-  assert.equal((calls[0].init!.headers as Record<string, string>)['x-token'], 'jwt-b')
+  assert.equal((calls[0].init!.headers as Record<string, string>)['x-api-token'], 'Bearer jwt-b')
 })
 
 test('serey-api 401 rejects with SessionExpiredError and is not cached', async () => {
