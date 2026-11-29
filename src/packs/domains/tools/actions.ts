@@ -25,12 +25,12 @@ export const domainActionApproval = Object.fromEntries(DOMAIN_ACTIONS.map((name)
 type Action = (typeof DOMAIN_ACTIONS)[number]
 type Out = Record<string, unknown>
 
-const orderId = z.union([z.number(), z.string()])
-const domain = z.string().transform((d) => d.trim().toLowerCase().replace(/\.$/, ''))
+const orderId = z.number().int().positive()
+const domain = z.string().min(1).transform((d) => d.trim().toLowerCase().replace(/\.$/, ''))
 const years = z.number().int().min(1).max(10)
 const paymentMethod = z.enum(['KHQR', 'STRIPE', 'CRYPTO'])
 const recordType = z.enum(['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS'])
-const ttl = z.number().int().positive().optional()
+const ttl = z.number().int().min(300).optional()
 const priority = z.number().int().min(0).optional()
 
 const fail = (r: { message: string }) => ({ error: r.message })
@@ -51,7 +51,7 @@ export function domainActionTools(ctx: ToolContext) {
     }
 
   // Order ids come from the model, so the order must belong to the active platform.
-  const ownOrder = async (id: number, order: number | string): Promise<Out | null> => {
+  const ownOrder = async (id: number, order: number): Promise<Out | null> => {
     const r = await fetchOrders(ctx, id)
     if (!r.ok) return fail(r)
     return r.data.orders.some((o) => String(o.id) === String(order)) ? null : { error: 'That order is not on this platform.' }
@@ -68,7 +68,7 @@ export function domainActionTools(ctx: ToolContext) {
         .object({ domain, years, payment_method: paymentMethod, auto_renew: z.boolean().default(false) })
         .refine((i) => !i.auto_renew || i.payment_method === 'STRIPE', { message: 'auto_renew only works with STRIPE', path: ['auto_renew'] }),
       execute: act('create_domain_order', async (id, i: { domain: string; years: number; payment_method: string; auto_renew: boolean }) => {
-        const r = await post<any>('POST', '/domain/order', { community_id: id, ...i })
+        const r = await post<any>('POST', '/domain/order', { ...i, community_id: id })
         if (!r.ok) return fail(r)
         const d = r.data
         return { order_id: d.order_id, domain: d.domain, price_usd: d.price_usd, years: d.years, payment_method: i.payment_method, auto_renew: d.auto_renew }
@@ -77,7 +77,7 @@ export function domainActionTools(ctx: ToolContext) {
     cancel_domain_order: tool({
       description: 'Cancel an unpaid domain order.',
       inputSchema: z.object({ order_id: orderId }),
-      execute: act('cancel_domain_order', async (id, { order_id }: { order_id: number | string }) => {
+      execute: act('cancel_domain_order', async (id, { order_id }: { order_id: number }) => {
         const bad = await ownOrder(id, order_id)
         if (bad) return bad
         const r = await post<any>('POST', '/domain/order/cancel', { order_id })
@@ -87,7 +87,7 @@ export function domainActionTools(ctx: ToolContext) {
     renew_domain: tool({
       description: 'Create a renewal order for a purchased domain. It does not charge; the owner pays afterwards with the pay button.',
       inputSchema: z.object({ order_id: orderId, years, payment_method: paymentMethod }),
-      execute: act('renew_domain', async (id, i: { order_id: number | string; years: number; payment_method: string }) => {
+      execute: act('renew_domain', async (id, i: { order_id: number; years: number; payment_method: string }) => {
         const bad = await ownOrder(id, i.order_id)
         if (bad) return bad
         const r = await post<any>('POST', '/domain/renew', i)
@@ -99,7 +99,7 @@ export function domainActionTools(ctx: ToolContext) {
     set_domain_auto_renew: tool({
       description: 'Turn on auto-renew for a purchased domain. Needs a saved Stripe card.',
       inputSchema: z.object({ order_id: orderId, enabled: z.literal(true) }),
-      execute: act('set_domain_auto_renew', async (id, i: { order_id: number | string; enabled: true }) => {
+      execute: act('set_domain_auto_renew', async (id, i: { order_id: number; enabled: true }) => {
         const bad = await ownOrder(id, i.order_id)
         if (bad) return bad
         const r = await post<any>('POST', '/domain/auto-renew', i)
@@ -134,8 +134,8 @@ export function domainActionTools(ctx: ToolContext) {
     }),
     add_dns_record: tool({
       description: 'Add a DNS record to a domain bought through Serey.',
-      inputSchema: z.object({ order_id: orderId, type: recordType, host: z.string(), value: z.string(), ttl, priority }),
-      execute: act('add_dns_record', async (id, i: { order_id: number | string; type: string; host: string; value: string; ttl?: number; priority?: number }) => {
+      inputSchema: z.object({ order_id: orderId, type: recordType, host: z.string().min(1), value: z.string().min(1), ttl, priority }),
+      execute: act('add_dns_record', async (id, i: { order_id: number; type: string; host: string; value: string; ttl?: number; priority?: number }) => {
         const bad = await ownOrder(id, i.order_id)
         if (bad) return bad
         const r = await post<any>('POST', '/domain/dns', i)
@@ -147,15 +147,15 @@ export function domainActionTools(ctx: ToolContext) {
       inputSchema: z.object({
         order_id: orderId,
         type: recordType,
-        host: z.string(),
-        current_value: z.string(),
-        new_value: z.string(),
+        host: z.string().min(1),
+        current_value: z.string().min(1),
+        new_value: z.string().min(1),
         ttl,
         priority,
       }),
       execute: act(
         'update_dns_record',
-        async (id, i: { order_id: number | string; type: string; host: string; current_value: string; new_value: string; ttl?: number; priority?: number }) => {
+        async (id, i: { order_id: number; type: string; host: string; current_value: string; new_value: string; ttl?: number; priority?: number }) => {
           const bad = await ownOrder(id, i.order_id)
           if (bad) return bad
           const r = await post<any>('PUT', '/domain/dns', i)
@@ -165,8 +165,8 @@ export function domainActionTools(ctx: ToolContext) {
     }),
     delete_dns_record: tool({
       description: 'Delete a DNS record from a domain bought through Serey.',
-      inputSchema: z.object({ order_id: orderId, type: recordType, host: z.string(), value: z.string() }),
-      execute: act('delete_dns_record', async (id, i: { order_id: number | string; type: string; host: string; value: string }) => {
+      inputSchema: z.object({ order_id: orderId, type: recordType, host: z.string().min(1), value: z.string().min(1) }),
+      execute: act('delete_dns_record', async (id, i: { order_id: number; type: string; host: string; value: string }) => {
         const bad = await ownOrder(id, i.order_id)
         if (bad) return bad
         const r = await post<any>('DELETE', '/domain/dns', i)
@@ -175,8 +175,8 @@ export function domainActionTools(ctx: ToolContext) {
     }),
     set_nameservers: tool({
       description: "Point a domain bought through Serey at other nameservers. Serey's DNS records stop applying afterwards.",
-      inputSchema: z.object({ order_id: orderId, nameservers: z.array(z.string()).min(2).max(4) }),
-      execute: act('set_nameservers', async (id, i: { order_id: number | string; nameservers: string[] }) => {
+      inputSchema: z.object({ order_id: orderId, nameservers: z.array(z.string().min(1)).min(2).max(4) }),
+      execute: act('set_nameservers', async (id, i: { order_id: number; nameservers: string[] }) => {
         const bad = await ownOrder(id, i.order_id)
         if (bad) return bad
         const r = await post<any>('POST', '/domain/nameservers', i)

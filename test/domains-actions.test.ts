@@ -138,14 +138,26 @@ test('input schemas: auto_renew only with STRIPE, auto-renew only on, 2-4 namese
   assert.ok(!ok(tools.set_nameservers, { order_id: 7, nameservers: ['a'] }))
   assert.ok(!ok(tools.set_nameservers, { order_id: 7, nameservers: ['a', 'b', 'c', 'd', 'e'] }))
   assert.ok(!ok(tools.add_dns_record, { order_id: 7, type: 'SRV', host: '@', value: 'x' }))
+  assert.ok(!ok(tools.cancel_domain_order, { order_id: '7' }))
+  assert.ok(!ok(tools.cancel_domain_order, { order_id: 0 }))
+  assert.ok(!ok(tools.cancel_domain_order, { order_id: 7.5 }))
+  assert.ok(!ok(tools.add_dns_record, { order_id: 7, type: 'A', host: '@', value: '1.1.1.1', ttl: 299 }))
+  assert.ok(ok(tools.add_dns_record, { order_id: 7, type: 'A', host: '@', value: '1.1.1.1', ttl: 300 }))
+  assert.ok(!ok(tools.add_dns_record, { order_id: 7, type: 'A', host: '', value: '1.1.1.1' }))
+  assert.ok(!ok(tools.update_dns_record, { order_id: 7, type: 'A', host: '@', current_value: '1', new_value: '' }))
+  assert.ok(!ok(tools.delete_dns_record, { order_id: 7, type: 'A', host: '@', value: '' }))
+  assert.ok(!ok(tools.connect_custom_domain, { domain: '' }))
+  assert.ok(!ok(tools.set_nameservers, { order_id: 7, nameservers: ['a', ''] }))
 })
 
 test('serey-api errors are relayed as { error } and still logged once', async () => {
   const { tools, rows } = setup({ message: 'That domain is taken.' }, 400)
   assert.deepEqual(await run(tools.create_domain_order, { domain: 'a.com', years: 1, payment_method: 'KHQR' }), { error: 'That domain is taken.' })
+  assert.equal(rows.length, 1)
+  assert.deepEqual(rows[0][4], { error: 'That domain is taken.' })
   const s = setup({ message: 'Save a card first.' }, 400)
   assert.deepEqual(await run(s.tools.set_domain_auto_renew, { order_id: 7, enabled: true }), { error: 'Save a card first.' })
-  assert.equal(rows.length, 1)
+  assert.equal(s.rows.length, 1)
 })
 
 test('order actions refuse an order from another platform without writing', async () => {
@@ -165,12 +177,13 @@ test('order actions refuse an order from another platform without writing', asyn
 })
 
 test('every action refuses without a communityId and never calls serey-api', async () => {
-  const { tools, calls } = setup({}, 200, { communityId: undefined })
+  const { tools, calls, rows } = setup({}, 200, { communityId: undefined })
   const out = await run(tools.connect_custom_domain, { domain: 'a.com' })
   assert.deepEqual(out, { error: 'Open the dashboard for one of your platforms first.' })
   assert.deepEqual(await run(tools.create_domain_order, { domain: 'a.com', years: 1, payment_method: 'KHQR' }), out)
   assert.deepEqual(await run(tools.cancel_domain_order, { order_id: 7 }), out)
   assert.equal(calls.length, 0)
+  assert.equal(rows.length, 3)
 })
 
 test('a failed action_log write does not hide the result', async (t) => {
