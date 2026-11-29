@@ -195,6 +195,35 @@ test('new conversation streams text and is saved with 2 messages', { skip }, asy
   assert.equal(row.pack, 'support')
 })
 
+const LONG = 'one two three four five six seven eight'
+
+test('smoothing splits one large text delta into several deltas', { skip }, async () => {
+  const smooth = { ...config, streamSmoothDelayMs: 1 }
+  const { post } = setup(scriptedModel(textParts(LONG)), { config: smooth })
+  const cs = await chunks(await post(body(randomUUID())))
+  assert.ok(cs.filter((c) => c.type === 'text-delta').length > 3)
+  assert.equal(streamedText(cs), LONG)
+})
+
+test('smoothing off leaves the delta whole', { skip }, async () => {
+  const { post } = setup(scriptedModel(textParts(LONG)), { config: { ...config, streamSmoothDelayMs: 0 } })
+  const cs = await chunks(await post(body(randomUUID())))
+  assert.equal(cs.filter((c) => c.type === 'text-delta').length, 1)
+})
+
+test('smoothing keeps tool calls intact and in order', { skip }, async () => {
+  const ran: string[] = []
+  const model = scriptedModel(toolCallParts('delete_thing', { name: 'a' }), textParts(LONG))
+  const { post } = setup(model, { config: { ...config, streamSmoothDelayMs: 1 }, packs: [...packs, approvalPack(ran)] })
+  const cs = await chunks(await post({ id: randomUUID(), message: userMessage('go'), page: '/ops', lang: 'en' }))
+  const types = cs.map((c) => c.type)
+  const req = cs.find((c) => c.type === 'tool-approval-request')
+  assert.ok(req)
+  assert.ok(types.indexOf('tool-input-available') < types.indexOf('tool-approval-request'))
+  assert.deepEqual(cs.find((c) => c.type === 'tool-input-available').input, { name: 'a' })
+  assert.deepEqual(ran, [])
+})
+
 test('another owner gets 404 for an existing conversation', { skip }, async () => {
   const { post } = setup(scriptedModel(textParts('ok')))
   const id = randomUUID()

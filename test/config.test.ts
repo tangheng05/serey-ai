@@ -38,3 +38,8 @@ test('loadConfig treats empty optional values as unset', () => {
   assert.equal(c.sereyInternalProxySecret, undefined)
   assert.equal(c.port, 8080)
 })
+
+test('STREAM_SMOOTH_DELAY_MS defaults to 15 and accepts 0', () => {
+  assert.equal(loadConfig(full).streamSmoothDelayMs, 15)
+  assert.equal(loadConfig({ ...full, STREAM_SMOOTH_DELAY_MS: '0' }).streamSmoothDelayMs, 0)
+})

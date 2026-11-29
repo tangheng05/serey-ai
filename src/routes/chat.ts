@@ -5,6 +5,7 @@ import {
   createAgentUIStream,
   createUIMessageStream,
   createUIMessageStreamResponse,
+  smoothStream,
   validateUIMessages,
   type UIMessage,
 } from 'ai'
@@ -118,7 +119,10 @@ export function chatRoute(deps: AppDeps): Hono {
         abortSignal: c.req.raw.signal,
         timeout: { totalMs: RUN_TIMEOUT_MS },
         generateMessageId: randomUUID,
-        experimental_transform: log.transform,
+        // Smoothing runs first so the timing log sees text as the user does.
+        experimental_transform: config.streamSmoothDelayMs > 0
+          ? [smoothStream({ delayInMs: config.streamSmoothDelayMs, chunking: 'word' }), log.transform]
+          : log.transform,
         onStepEnd: log.onStepEnd,
         onError,
         onEnd: async (event) => {
