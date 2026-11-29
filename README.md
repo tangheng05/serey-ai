@@ -28,6 +28,14 @@ Every `/v1/*` call comes from the fe proxy and needs `x-service-key`. The proxy 
 - `x-serey-client-ip`: the visitor's IP, used for anonymous rate limits. `x-forwarded-for` is ignored; without the header the socket address is used.
 - the user's JWT as `Authorization: Bearer <jwt>` when logged in.
 
+## Knowledge
+
+Search runs on our own Postgres (pgvector + full-text) with local `Xenova/bge-m3` embeddings. The first run downloads the model into `.cache/models` (about 600 MB).
+
+- Help Center guides live in `knowledge/help/*.md`. Refresh them with `FE_REPO_PATH=../fe-serey-web npm run knowledge:export`.
+- FAQ files for a pack go in `src/packs/<pack>/knowledge/*.md`; use `name.kh.md` and `name.nl.md` for other languages.
+- `npm run knowledge:sync` embeds changed files into Postgres (add `--dry-run` to preview). Run it after editing knowledge; in Docker use `docker compose run --rm app npm run knowledge:sync`.
+
 ## Environment
 
 Every variable is listed in [.env.example](.env.example) with a placeholder and a note where needed.

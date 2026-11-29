@@ -40,6 +40,7 @@ export function applyPrefix(model: string, kind: 'query' | 'doc', text: string):
 const loadTransformers: Loader = async ({ model, dtype, cacheDir, pooling }) => {
   const { pipeline, env } = await import('@huggingface/transformers')
   if (cacheDir) env.cacheDir = cacheDir
+  if (/^(1|true)$/i.test(process.env.HF_HUB_OFFLINE ?? '')) env.allowRemoteModels = false
   const extractor = await pipeline('feature-extraction', model, dtype ? { dtype: dtype as 'q8' } : {})
   return async (texts) => {
     const out = await extractor(texts, { pooling, normalize: true })

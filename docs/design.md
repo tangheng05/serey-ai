@@ -63,8 +63,8 @@ Knowledge storage, two options:
 
 | | Option | Verdict |
 |---|---|---|
-| K1 | Own Postgres + pgvector, embeddings from a second provider | xAI lists no standalone embedding model, so this adds another vendor and key, plus our own index to run. |
-| **K2** | **xAI Collections** (hosted index, hybrid keyword + semantic search, metadata filters) | **Picked.** Same vendor and bill as the chat model, nothing to host, hybrid search built in. Content is public help text, so hosting it at xAI is fine. |
+| K1 | xAI Collections (hosted index, hybrid search) | Rejected after the build started: search is a network hop on every question, and Khmer quality can't be measured or tuned. |
+| **K2** | **Own Postgres 18 + pgvector, local embeddings** | **Picked.** One database we already run, hybrid search in one SQL query, embeddings computed in-process so Grok stays the only external API. The knowledge base is small, so the model's RAM is the only real cost. |
 
 ## Design
 
@@ -79,8 +79,8 @@ Picked after web research (28 Nov 2026, sources in the conversation):
 | Agent loop | Vercel AI SDK 7 (`ai`, `@ai-sdk/xai`), `ToolLoopAgent` | Lightest mature option; v7 has call-level `toolApproval` with HMAC-signed approvals, which is our Confirm design built in. Mastra adds memory/workflows/evals but is a heavier framework we'd mostly not use; LangGraph.js is verbose; OpenAI Agents SDK is OpenAI-first. |
 | Model | `grok-4.7` ($2 / $6 per 1M, cached input $0.50), `grok-4.3` ($1.25 / $2.50) tested against it | Owner's choice of xAI. Model per pack is config. |
 | xAI calls | Responses API, `prompt_cache_key` = conversation id | xAI recommends both; cached prompts are cheaper and start faster. |
-| Knowledge | xAI Collections, hybrid search (see Knowledge) | No second vendor or index to run. |
-| Data | Postgres 16 on the AI server: conversations, feedback, action log | Same database we know; no vectors needed here. |
+| Knowledge | Postgres 18 + pgvector (`halfvec` HNSW) + Postgres full-text, local `Xenova/bge-m3` via Transformers.js (see Knowledge) | No second vendor or index to run; embeddings stay on our server. |
+| Data | Postgres 18 (pgvector image) on the AI server: conversations, feedback, action log, knowledge chunks | Same database we know; one engine for chats and vectors. |
 | Tracing | Langfuse, self-hosted (Docker) via AI SDK telemetry | Open source, self-hostable by default; Braintrust gates self-hosting behind enterprise. |
 | Evals | promptfoo in CI (offline regression set per pack) + Langfuse scores on live traffic | promptfoo is the light CI choice; Langfuse covers live. |
 | Deploy | Docker Compose on the new server (app, Postgres, Langfuse) | One file brings the whole stack up; Langfuse needs Docker anyway. |
@@ -91,23 +91,29 @@ Picked after web research (28 Nov 2026, sources in the conversation):
 
 ### Knowledge (the RAG part)
 
-- Sources, synced by a script on deploy: Help Center guides (`fe-serey-web/src/content/help/*.mjs`),
-  FAQ page, each pack's `knowledge/*.md`, the post-writing tips now hard-coded in `_app.js`.
-- One xAI Collection, documents uploaded as Markdown, split on headings (about 300–800 tokens each),
-  with metadata fields `pack`, `lang`, `source`, `title`. `title` uses `inject_into_chunk`, so every
-  chunk carries its page and heading (the cheap form of contextual retrieval).
-  The sync script uploads only changed files (content hash) and deletes removed ones. It uses the
-  xAI Management API key, which lives only where the sync runs, not on the chat server.
-- **Search**: our own `search_knowledge` tool calls `POST https://api.x.ai/v1/documents/search`
-  (hybrid mode, top 6, filtered by `lang` and optionally `pack`). Doing the search ourselves rather than
-  through xAI's built-in `file_search` tool keeps it on any API style, lets us filter and log it, and
-  keeps latency measurable. Search sits behind one small interface, so it can move to Postgres +
-  pgvector later without touching packs.
-- Follow-up questions ("and how much is it?") are rewritten into a standalone query before searching.
-- No reranker in v1: the knowledge base is small. Add one only if the eval shows wrong chunks.
+- **Sources**: Help Center guides, exported once from fe-serey-web into the committed `knowledge/help/*.md`
+  (`npm run knowledge:export`), plus each pack's `src/packs/<pack>/knowledge/*.md` (`.kh.md` and `.nl.md`
+  suffixes mark other languages). The server needs no fe repo.
+- **Storage**: our own Postgres 18 with pgvector, table `knowledge_chunks` with a `halfvec(1024)` column
+  (HNSW, cosine) and a full-text column. Chunks are split on headings (about 300-800 tokens each) and
+  carry a contextual header (`Title > Heading`) that is embedded with the text, the cheap form of
+  contextual retrieval.
+- **Sync**: `npm run knowledge:sync` embeds changed chunks (content hash) and deletes removed ones. On the
+  server it runs in the app container on deploy, before the new app starts.
+- **Embeddings**: `Xenova/bge-m3` (q8, 1024 dims) run locally with Transformers.js on ONNX Runtime, CPU
+  only. The model is downloaded at image build and loaded from disk at runtime (`HF_HUB_OFFLINE=1`);
+  startup warms it and fails fast if it can't load.
+- **Search**: our own `search_knowledge` tool runs one query: vector top-N and Postgres FTS top-N, fused
+  with Reciprocal Rank Fusion (k = 60), top 6, filtered by pack. One cross-lingual query, no per-language
+  retry (the content is English, bge-m3 matches kh and nl questions against it); chunks in the user's
+  language get a small boost. Hard deadline 2 s, then `[]`. Never logs query text.
+- Follow-up questions ("and how much is it?") are rewritten into a standalone query by the model when it
+  writes the tool call.
+- No reranker: it lifts recall@3 by only 0.03 at about 4.6 s per query (see the bake-off below).
 - The current pack's short guide is always in the (cached) prompt, so common questions in that section
   need no search at all. This is the main speed trick.
 - Live data (communities, a creator's domains) is never in the index; it comes from tools.
+- **RAM**: bge-m3 q8 peaks near 1.6 GB RSS, so the server needs at least 4 GB.
 
 #### Embedding model (bake-off 2026-11-29)
 
@@ -235,7 +241,7 @@ podcast sync.
 
 - The stack table above (TypeScript via Node type stripping, Hono, AI SDK 7, Langfuse, promptfoo,
   Docker Compose).
-- xAI Collections for knowledge; Postgres on the AI server only for chats, feedback and the action log.
+- K2: own Postgres 18 + pgvector with local bge-m3 embeddings for knowledge, instead of xAI Collections; same Postgres holds chats, feedback and the action log.
 - `grok-4.7` by default, `grok-4.3` tested against it; model per pack is config.
 - Use the company xAI account (the one Grok Bot already uses), with a separate API key for this service
   so its spend and limits are easy to see and revoke.
@@ -250,5 +256,5 @@ podcast sync.
 ## Left to the builder
 
 Confirm on build that `@ai-sdk/xai` streams tool calls with `grok-4.7` (fall back to xAI's
-OpenAI-compatible endpoint if not). Collection field setup, eval wording, exact card props, Hono route layout, migration-runner choice for the AI
+OpenAI-compatible endpoint if not). Eval wording, exact card props, Hono route layout, migration-runner choice for the AI
 database, retry/backoff details.

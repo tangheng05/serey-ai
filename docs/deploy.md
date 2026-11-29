@@ -4,6 +4,8 @@
 
 Install Docker Engine with the Compose plugin on the server, then clone this repo.
 
+Size the server for at least 4 GB RAM: the local embedding model (bge-m3 q8) peaks near 1.6 GB RSS. The image is about 2 GB because it carries the model; it is downloaded at build time, so building needs internet and running does not (`HF_HUB_OFFLINE=1`).
+
 The db service uses the `pgvector/pgvector:0.8.7-pg18-trixie` image (Postgres 18 with pgvector). An existing Postgres 16 volume can't be reused; there is no prod data yet, so create the volume fresh.
 
 ## `.env`
@@ -20,23 +22,26 @@ The db service uses the `pgvector/pgvector:0.8.7-pg18-trixie` image (Postgres 18
 | `TOOL_APPROVAL_SECRET` | Random string of at least 32 characters |
 | `POSTGRES_PASSWORD` | Strong random password; compose uses it for the database and the app's `DATABASE_URL` |
 | `DEFAULT_MODEL`, `DEFAULT_REASONING_EFFORT` | Defaults are fine |
+| `EMBED_MODEL`, `EMBED_DTYPE` | Defaults (`Xenova/bge-m3`, `q8`) match the model baked into the image |
 
 `DATABASE_URL` is overridden to the compose `db` service. Postgres is published on `127.0.0.1` only. The script-only variables (`FE_REPO_PATH`) never go on this server.
 
 ## First time
 
-The knowledge base is committed in `knowledge/`. Refresh it from fe-serey-web with `FE_REPO_PATH=... npm run knowledge:export`, commit, then run `npm run knowledge:sync` against the server's database (needs only `DATABASE_URL`).
+The knowledge base is committed in `knowledge/` and copied into the image, so the server needs no fe repo. Refresh it elsewhere with `FE_REPO_PATH=... npm run knowledge:export`, commit, then deploy.
 
 On the server:
 
 ```
+docker compose build
 docker compose up -d db
 docker compose run --rm app node scripts/migrate.ts
+docker compose run --rm app npm run knowledge:sync
 docker compose up -d
 curl localhost:8080/health   # {"status":"ok"}
 ```
 
-Migrations are not run on startup.
+Migrations and the sync are not run on startup. The app logs `{"evt":"embedder_ready",...}` once the model is loaded and exits non-zero if it can't load.
 
 ## Network
 
@@ -54,11 +59,13 @@ Smoke-test identity with one real user JWT, e.g. `POST /v1/feedback` or `/v1/cha
 git pull
 export APP_TAG=$(git rev-parse --short HEAD)   # or a date
 docker compose build
+docker compose up -d db
 docker compose run --rm app node scripts/migrate.ts
+docker compose run --rm app npm run knowledge:sync
 docker compose up -d
 ```
 
-Re-run `knowledge:export` and `knowledge:sync` when the Help Center content changes.
+The sync only embeds changed chunks, so re-running it each deploy is cheap.
 
 ## Rollback
 
