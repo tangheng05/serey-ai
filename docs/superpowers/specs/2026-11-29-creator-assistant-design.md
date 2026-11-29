@@ -29,7 +29,7 @@ the old service is retired.
 
 ## Non-goals (this round)
 
-- Replacing the public Cambodia chat, the post-writing guide and community discovery (next round, same look, see Rollout).
+- Replacing the post-writing guide (`post_guide` / writing review) and retiring the old server (next round).
 - YouTube / podcast sync and Hive import in chat (the bot links to their existing pages).
 - Charging AI credits for the assistant (it is free; protected by rate limits and a daily budget).
 - New serey-api endpoints. Everything needed exists (mapped 29 Nov 2026).
@@ -135,6 +135,7 @@ Shared panel UI (header, bubbles, chips, input, markdown renderer from `src/util
 - Assistant lives in the dashboard as a small chat box that knows the page and suggests next steps; creator-friendly
   choices left to the builder (29 Nov 2026).
 - Cover the domain and migration flows; demo video for the boss at the end.
+- The Cambodia guide bot also moves to serey-ai this round (same look, Help Center answers, community suggestions with Subscribe), and the demo is one video: dashboard domains first, Cambodia guide bot last; recorded locally with subtitles, using the `jellyf1ns` account (29 Nov 2026).
 - The demo is about domains, answering Lin's request: "what he would think is really cool is if the creators support
   bot could help adding custom domain name on Serey. Or if they can help with buying domain names." So the demo shows
   (1) connecting a domain the creator already owns, start to live, and (2) buying a domain, all from the chat on the

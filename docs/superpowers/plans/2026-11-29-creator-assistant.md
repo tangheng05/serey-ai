@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A page-aware chat box in the fe-serey-web creator dashboard, backed by serey-ai, that helps creators connect their own domain or buy one (demo for Lin), then move from Substack, and a locally hosted recording of it with subtitles.
+**Goal:** A page-aware chat box in the fe-serey-web creator dashboard, backed by serey-ai, that helps creators connect their own domain or buy one (demo for Lin), then move from Substack; the Cambodia guide bot moved onto serey-ai; and one locally hosted recording of both (domains first, Cambodia last) with subtitles.
 
 **Architecture:** serey-ai gets three owner/manager packs (`domains`, `migration`, `dashboard`) whose tools call serey-api with the creator's JWT; risky tools use signed `user-approval`. fe-serey-web gets a Next proxy (`/api/ai/assistant`) and a `CreatorAssistant` dock on `/social-media-owners/*` using AI SDK 7 `useChat`; tool parts render as cards built from the existing dashboard panels. A Playwright script records the demo against the local stack; ffmpeg burns in subtitles.
 
@@ -158,16 +158,46 @@
 
 - [ ] Playwright spec with fixtures; commit `Add migration cards`.
 
-### Task 12: Local stack and demo recording
+### Task 12: Discovery pack for the public guide bot (serey-ai)
 
-**Files:** Create in fe worktree `scripts/demo/save-session.mjs`, `scripts/demo/record-domain-demo.mjs`, `scripts/demo/subtitles.mjs`; `.gitignore` entries `demo-output/`, `scripts/demo/.session.json`.
+**Files:** Create `src/packs/discovery/{pack.ts,guide.md,tools.ts}`. Modify `src/packs/index.ts`, `src/packs/support/pack.ts` (support also gets the discovery tool). Test: `test/discovery.test.ts`.
+
+**Interfaces:**
+- `suggest_communities({ topic })` (no approval; works logged out): `GET /api/v2/community/categories/list` (public), keeps published, non-deleted communities, ranks by topic match on category name + title (case-insensitive substring and token overlap), returns `{ topic, communities: { community_id, title, category, dns, icon_url }[] }` (max 6). Cache the list in memory for 10 min.
+- `discovery` pack: `pages: ['*']` is taken by support, so discovery is not a separate page pack; instead `support` includes `suggest_communities` and its guide gains "when someone wants to find communities, call suggest_communities". (`discovery` folder holds the tool + guide snippet only.)
+- Subscribing stays the visitor's own tap in the fe card (existing `subscribeCommunity` service), never a bot tool.
+
+- [ ] Step 1: failing tests with a fake fetch: unpublished/deleted filtered; topic "travel" ranks a Travel-category community first; max 6; works with anonymous identity; second call within 10 min uses the cache.
+- [ ] Steps 2–4. Step 5: commit `Add community suggestions`.
+
+### Task 13: Cambodia guide bot on serey-ai (fe)
+
+**Files:** Modify `src/components/Feeds/MiniAIChat.js` (the dock variant used on Cambodia: `_app.js` `<MiniAIChat showTrigger />` for Cambodia), `src/pages/cambodia/serey-ai.js`. Create `src/components/CreatorAssistant/cards/CommunityCard.js` (or reuse MiniAIChat's existing community card markup via the shared `AssistantChat` pieces from Task 9).
+
+**Interfaces:**
+- The Cambodia dock (no `flow` prop) switches to `/api/ai/assistant` with the Task 9 transport: `page` = current pathname, `communityId` = `selectedCountryID`, `lang` per Task 9; anonymous visitors allowed (no JWT → serey-ai anonymous identity, support pack). Its look, greeting, chips and sessionStorage history key stay; history is now server-side keyed by a per-tab conversation id.
+- `suggest_communities` output → community cards with logo, title, Subscribe button (existing `subscribeCommunity` + `getSubscribeCM`; logged-out tap opens the existing login prompt).
+- The `post_guide` flow (`/blog/post/new|edit`) keeps calling the old service unchanged in this round.
+- `src/pages/cambodia/serey-ai.js` renders the panel open (fix the blank page: pass `isOpen`).
+
+- [ ] Step 1: Playwright spec with the mock serey-ai on the Cambodia community (find how dev resolves the Cambodia community locally, e.g. host `cambodia.localhost:3031`, and document it in the spec): dock visible; Khmer chip sends text and streamed reply renders; a `suggest_communities` fixture renders cards with Subscribe; `post_guide` page still posts to `/api/ai/chatbot-stream`.
+- [ ] Steps 2–4: implement, `npm run lint:errors`, spec passes. Step 5: commit `Move the Cambodia guide bot to serey-ai`.
+
+### Task 14: Local stack and the demo video
+
+One video, two parts: the dashboard domain assistant first, the Cambodia guide bot last.
+
+**Files:** Create in fe worktree `scripts/demo/save-session.mjs`, `scripts/demo/record-demo.mjs`, `scripts/demo/subtitles.mjs`; `.gitignore` entries `demo-output/`, `scripts/demo/.session.json`.
 
 **Interfaces:**
 - Local stack: `docker compose up -d db` + `npm run db:migrate` + `npm run knowledge:sync` + `npm start` in serey-ai (port 8080, real `XAI_API_KEY`, `SEREY_API_URL` = live global API); fe worktree `SEREY_AI_URL=http://localhost:8080 SEREY_AI_SERVICE_KEY=<serey-ai SERVICE_KEY> npx next dev -p 3031`.
 - `save-session.mjs`: headed Chromium on `http://localhost:3031`; the owner signs in as `jellyf1ns`; saves `storageState` to `scripts/demo/.session.json` (gitignored; never printed).
-- `record-domain-demo.mjs`: 1280×720, `recordVideo`, slowMo ~80 ms, scripted beats with cue timestamps: open `/social-media-owners/domains` → open chat → "Connect my own domain" → type domain → Confirm → checklist → "I've added them" → diagnose; then "Find me a domain" → results → pick → years/KHQR → Confirm → pay card shown. Stops before scanning/paying unless `--pay` is passed (owner decides at recording time). Writes `demo-output/cues.json`.
-- `subtitles.mjs`: cues → `demo-output/domain-demo.srt` (en), then `ffmpeg -i video.webm -vf subtitles=domain-demo.srt -c:v libx264 -crf 20 demo-output/serey-domain-assistant-demo.mp4`.
+- `record-demo.mjs`: 1280×720, `recordVideo`, slowMo ~80 ms, scripted beats with cue timestamps, in this order:
+  1. Dashboard (signed in as `jellyf1ns`): open `/social-media-owners/domains` → open chat → "Connect my own domain" → type domain → Confirm → checklist → "I've added them" → diagnose; then "Find me a domain" → results → pick → years/KHQR → Confirm → pay card shown. Stops before scanning/paying unless `--pay` is passed (owner decides at recording time).
+  2. Last part, Cambodia site: open the Cambodia community home → open the guide bot → ask a Help Center question in Khmer → answer → "Find me travel communities" → community cards → tap Subscribe on one.
+  Writes `demo-output/cues.json`.
+- `subtitles.mjs`: cues → `demo-output/serey-ai-demo.srt` (English subtitles; Khmer on-screen replies get an English subtitle line saying what was answered), then `ffmpeg -i video.webm -vf subtitles=serey-ai-demo.srt -c:v libx264 -crf 20 demo-output/serey-ai-demo.mp4`.
 
-- [ ] Step 1: bring up the stack; `curl localhost:8080/health` ok; the dock appears at `http://localhost:3031/social-media-owners/domains` when signed in.
+- [ ] Step 1: bring up the stack; `curl localhost:8080/health` ok; the dock appears at `http://localhost:3031/social-media-owners/domains` when signed in, and the guide bot on the local Cambodia community.
 - [ ] Step 2: owner runs `save-session.mjs` and signs in. Step 3: dry run without recording; fix flakiness. Step 4: record; produce mp4 + srt; watch the result and check every subtitle matches what's on screen.
 - [ ] Step 5: commit the scripts (not the outputs) `Add assistant demo recording scripts`.
