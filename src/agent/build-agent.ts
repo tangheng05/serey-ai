@@ -23,7 +23,16 @@ export function buildAgent(input: AgentInput, deps: AppDeps) {
   const { config } = deps
   const id = modelId(pack, config)
   const model = deps.model?.(id) ?? createXai({ apiKey: config.xaiApiKey })(id)
-  const ctx: ToolContext = { identity, lang, page, communityId, config, fetch: deps.fetch ?? globalThis.fetch }
+  const ctx: ToolContext = {
+    identity,
+    lang,
+    page,
+    communityId,
+    config,
+    fetch: deps.fetch ?? globalThis.fetch,
+    db: deps.db,
+    embedder: deps.embedder,
+  }
 
   const tools: ToolSet = { search_knowledge: searchKnowledgeTool(ctx), ...pack.tools?.(ctx) }
 

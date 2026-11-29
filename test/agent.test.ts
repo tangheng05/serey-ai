@@ -7,6 +7,7 @@ import type { Config } from '../src/config.ts'
 import type { Pack } from '../src/packs/types.ts'
 import type { AppDeps } from '../src/app.ts'
 import type { Db } from '../src/db/client.ts'
+import { createFakeEmbedder } from '../src/knowledge/embedder.ts'
 
 const config = {
   xaiApiKey: 'key',
@@ -54,15 +55,18 @@ function scriptedModel() {
 function setup(p: Pack = pack) {
   const model = scriptedModel()
   const ids: string[] = []
-  const urls: string[] = []
-  const fakeFetch = (async (url: any) => {
-    urls.push(String(url))
-    return new Response(JSON.stringify({ matches: [{ chunk_content: 'c', score: 1, fields: { title: 'T', source: 'S' } }] }))
-  }) as unknown as typeof fetch
+  const queries: string[] = []
+  const db = {
+    begin: async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn(async (strings: TemplateStringsArray) => {
+        queries.push(strings.join('?'))
+        return [{ title: 'T', source: 'S', text: 'c', score: 1 }]
+      }),
+  } as unknown as Db
   const deps: AppDeps = {
     config,
-    db: {} as Db,
-    fetch: fakeFetch,
+    db,
+    embedder: createFakeEmbedder(),
     model: (id) => {
       ids.push(id)
       return model
@@ -78,7 +82,7 @@ function setup(p: Pack = pack) {
     },
     deps,
   )
-  return { agent, model, ids, urls }
+  return { agent, model, ids, queries }
 }
 
 beforeEach(() => void mock.method(console, 'log', () => {}))
@@ -96,9 +100,11 @@ test('instructions: core rules, guide, then a single context line', () => {
 })
 
 test('agent searches then answers, and sends cache key and effort', async () => {
-  const { agent, model } = setup()
+  const { agent, model, queries } = setup()
   const result = await agent.generate({ prompt: 'How do I connect my domain?' })
   assert.equal(result.text, 'Go to settings.')
+  assert.ok(queries.some((q) => q.includes('knowledge_chunks')))
+  assert.match(JSON.stringify(model.doGenerateCalls[1].prompt), /"source":"S"/)
   assert.equal(model.doGenerateCalls.length, 2)
   for (const call of model.doGenerateCalls) {
     assert.deepEqual(call.providerOptions?.xai, { promptCacheKey: 'conv-1', reasoningEffort: 'low' })

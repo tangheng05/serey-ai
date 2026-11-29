@@ -10,11 +10,15 @@ export function searchKnowledgeTool(ctx: ToolContext) {
       query: z
         .string()
         .describe(
-          "a standalone search query in English or the user's language, rewritten so it makes sense without the chat history",
+          "A standalone search query, in the user's language or English, rewritten so it makes sense without the chat history.",
         ),
     }),
     execute: async ({ query }) => {
-      const hits = await searchKnowledge({ query, lang: ctx.lang }, { config: ctx.config, fetch: ctx.fetch })
+      if (!ctx.embedder) {
+        console.warn(JSON.stringify({ evt: 'search_unavailable', lang: ctx.lang }))
+        return []
+      }
+      const hits = await searchKnowledge({ query, lang: ctx.lang }, { db: ctx.db, embedder: ctx.embedder })
       return hits.map(({ title, source, text }) => ({ title, source, text }))
     },
   })

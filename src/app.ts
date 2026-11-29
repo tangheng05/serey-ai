@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import type { LanguageModel } from 'ai'
 import type { Config } from './config.ts'
 import type { Db } from './db/client.ts'
+import type { Embedder } from './knowledge/embedder.ts'
 import type { Pack } from './packs/types.ts'
 import { requireServiceKey } from './auth/service-key.ts'
 import { describeError } from './chat/describe-error.ts'
@@ -12,6 +13,7 @@ import { feedbackRoute } from './routes/feedback.ts'
 export type AppDeps = {
   config: Config
   db: Db
+  embedder?: Embedder
   model?: (id: string) => LanguageModel
   fetch?: typeof fetch
   now?: () => number
