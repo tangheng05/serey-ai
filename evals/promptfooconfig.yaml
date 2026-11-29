@@ -1,0 +1,9 @@
+description: Serey support pack
+prompts:
+  - '{{question}}'
+providers:
+  - file://provider.ts
+defaultTest:
+  options:
+    provider: xai:grok-4.7
+tests: file://support.yaml

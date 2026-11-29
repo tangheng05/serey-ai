@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "knowledge:sync": "node --env-file-if-exists=.env scripts/sync-knowledge.ts",
     "knowledge:create-collection": "node --env-file-if-exists=.env scripts/create-collection.ts",
-    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.ts"
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
+    "eval": "promptfoo eval -c evals/promptfooconfig.yaml --env-file .env"
   },
   "license": "UNLICENSED",
   "type": "module",
