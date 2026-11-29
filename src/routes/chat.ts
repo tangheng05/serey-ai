@@ -31,6 +31,12 @@ const RUN_TIMEOUT_MS = 120_000
 // Outlasts the run timeout, so a crashed run only blocks the conversation briefly.
 const TURN_LOCK_MS = RUN_TIMEOUT_MS + 60_000
 
+// Khmer has no spaces between words, so it needs a segmenter; spaces count as segments, hence the shorter delay.
+const smooth = (delayMs: number, lang: string) =>
+  lang === 'kh'
+    ? smoothStream({ delayInMs: Math.max(1, Math.floor(delayMs / 2)), chunking: new Intl.Segmenter('km', { granularity: 'word' }) })
+    : smoothStream({ delayInMs: delayMs, chunking: 'word' })
+
 const logError = (evt: string, err: unknown, conversationId?: string) =>
   console.error(JSON.stringify({ evt, conversationId, error: describeError(err) }))
 
@@ -120,9 +126,7 @@ export function chatRoute(deps: AppDeps): Hono {
         timeout: { totalMs: RUN_TIMEOUT_MS },
         generateMessageId: randomUUID,
         // Smoothing runs first so the timing log sees text as the user does.
-        experimental_transform: config.streamSmoothDelayMs > 0
-          ? [smoothStream({ delayInMs: config.streamSmoothDelayMs, chunking: 'word' }), log.transform]
-          : log.transform,
+        experimental_transform: config.streamSmoothDelayMs > 0 ? [smooth(config.streamSmoothDelayMs, body.lang), log.transform] : log.transform,
         onStepEnd: log.onStepEnd,
         onError,
         onEnd: async (event) => {

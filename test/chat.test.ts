@@ -28,6 +28,7 @@ const config = loadConfig({
   SEREY_API_URL: 'http://serey.test',
   DATABASE_URL: 'postgres://u:p@localhost:5432/db',
   TOOL_APPROVAL_SECRET: 'x'.repeat(32),
+  STREAM_SMOOTH_DELAY_MS: '0',
 })
 
 const FRIENDLY = 'Sorry, something went wrong. Please try again.'
@@ -203,6 +204,14 @@ test('smoothing splits one large text delta into several deltas', { skip }, asyn
   const cs = await chunks(await post(body(randomUUID())))
   assert.ok(cs.filter((c) => c.type === 'text-delta').length > 3)
   assert.equal(streamedText(cs), LONG)
+})
+
+test('smoothing splits space-free Khmer into several deltas', { skip }, async () => {
+  const KH = 'សួស្តីខ្ញុំអាចជួយអ្នកបានយ៉ាងណាដែរថ្ងៃនេះ'
+  const { post } = setup(scriptedModel(textParts(KH)), { config: { ...config, streamSmoothDelayMs: 2 } })
+  const cs = await chunks(await post(body(randomUUID(), 'hi', { lang: 'kh' })))
+  assert.ok(cs.filter((c) => c.type === 'text-delta').length > 2)
+  assert.equal(streamedText(cs), KH)
 })
 
 test('smoothing off leaves the delta whole', { skip }, async () => {
