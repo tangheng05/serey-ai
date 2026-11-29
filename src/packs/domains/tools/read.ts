@@ -5,11 +5,11 @@ import { callSereyApi } from '../../../serey-api/client.ts'
 import * as dns from 'node:dns/promises'
 import { diagnoseDomain, type DiagnoseDeps } from '../diagnose.ts'
 
-const NO_COMMUNITY = { error: 'Open the dashboard for one of your platforms first.' }
+export const NO_COMMUNITY = { error: 'Open the dashboard for one of your platforms first.' }
 
 type Order = { community_id?: number | string; id: number | string; domain: string; status: string; price_usd?: number; payment_method?: string; auto_renew?: boolean; last_error?: string | null }
 
-async function fetchOrders(ctx: ToolContext, communityId: number) {
+export async function fetchOrders(ctx: ToolContext, communityId: number) {
   const r = await callSereyApi<{ orders: Order[] }>(ctx, 'GET', '/community/domain/orders')
   if (!r.ok) return r
   const orders = (r.data.orders ?? []).filter((o) => String(o.community_id) === String(communityId))

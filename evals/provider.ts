@@ -21,7 +21,7 @@ type Options = { model?: (id: string) => LanguageModel }
 export async function answer(question: string, lang: Lang, options: Options = {}): Promise<string> {
   const config = loadConfig(process.env)
   const agent = buildAgent(
-    { pack: support, identity: { kind: 'anonymous', ip: 'eval' }, lang, page: '/help', conversationId: randomUUID() },
+    { pack: support, identity: { kind: 'anonymous', ip: 'eval' }, lang, page: '/help', conversationId: randomUUID(), owner: 'anon:eval' },
     { config, db: shared.db, embedder: shared.embedder, model: options.model },
   )
   const { text } = await agent.generate({ prompt: question })

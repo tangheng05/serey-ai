@@ -80,6 +80,7 @@ function setup(p: Pack = pack) {
       lang: 'en',
       page: '/home',
       conversationId: 'conv-1',
+      owner: 'anon:x',
     },
     deps,
   )

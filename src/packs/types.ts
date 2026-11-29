@@ -12,6 +12,8 @@ export type ToolContext = {
   page: string
   section?: string
   communityId?: number
+  conversationId: string
+  owner: string
   config: Config
   fetch: typeof fetch
   db: Db

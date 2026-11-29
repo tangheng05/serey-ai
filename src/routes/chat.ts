@@ -60,7 +60,7 @@ export function chatRoute(deps: AppDeps): Hono {
 
     const pack = pickPack(body.page, body.section, identity, body.communityId, deps.packs ?? registeredPacks)
     const agent = buildAgent(
-      { pack, identity, lang: body.lang, page: body.page, section: body.section, communityId: body.communityId, conversationId: body.id },
+      { pack, identity, lang: body.lang, page: body.page, section: body.section, communityId: body.communityId, conversationId: body.id, owner },
       deps,
     )
 

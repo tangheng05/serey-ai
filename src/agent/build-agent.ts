@@ -15,12 +15,13 @@ export type AgentInput = {
   section?: string
   communityId?: number
   conversationId: string
+  owner: string
 }
 
 export const modelId = (pack: Pack, config: Config) => pack.model ?? config.defaultModel
 
 export function buildAgent(input: AgentInput, deps: AppDeps) {
-  const { pack, identity, lang, page, section, communityId, conversationId } = input
+  const { pack, identity, lang, page, section, communityId, conversationId, owner } = input
   const { config } = deps
   const id = modelId(pack, config)
   const model = deps.model?.(id) ?? createXai({ apiKey: config.xaiApiKey })(id)
@@ -30,6 +31,8 @@ export function buildAgent(input: AgentInput, deps: AppDeps) {
     page,
     section,
     communityId,
+    conversationId,
+    owner,
     config,
     fetch: deps.fetch ?? globalThis.fetch,
     db: deps.db,

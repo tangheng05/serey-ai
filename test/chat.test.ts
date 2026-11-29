@@ -436,3 +436,60 @@ test('error logs never contain conversation text', { skip }, async () => {
   assert.ok(lines.some((l) => l.includes('chat_failed')))
   for (const line of lines) assert.ok(!/secret/.test(line), line)
 })
+
+function domainsSetup(model: MockLanguageModelV4) {
+  const writes: { method: string; path: string; body: unknown }[] = []
+  const fakeFetch = (async (input: string | URL, init: RequestInit) => {
+    const url = String(input)
+    if (url.endsWith('/permission-by-current-user')) return Response.json({ community_owner: { owned_ids: [42] } })
+    if (url.endsWith('/auth/authenticated')) return Response.json({ account: { name: 'ivy' } })
+    writes.push({ method: String(init.method), path: new URL(url).pathname, body: JSON.parse(String(init.body)) })
+    return Response.json({ ok: true })
+  }) as unknown as typeof fetch
+  const { post } = setup(model, { fetch: fakeFetch })
+  return { post, writes }
+}
+
+const domainsPage = { page: '/social-media-owners/domains', communityId: 42 }
+const actionRows = (id: string) => db`select owner, tool, input, output from action_log where conversation_id = ${id}`
+
+async function startDomainAction(model: MockLanguageModelV4) {
+  const { post, writes } = domainsSetup(model)
+  const id = randomUUID()
+  const headers = { authorization: 'Bearer ok-ivy' }
+  await (await post(body(id, 'make it primary', domainsPage), headers)).text()
+  const part = pendingApproval((await loadConversation(db, id, 'user:ivy'))!)
+  return { post, writes, id, headers, part }
+}
+
+test('domain action: asks for approval without calling serey-api, then runs once and logs once', { skip }, async () => {
+  const model = scriptedModel(toolCallParts('set_primary_domain', { domain: 'shop.example.com' }), textParts('Done.'))
+  const { post, writes, id, headers, part } = await startDomainAction(model)
+  assert.equal(part.type, 'tool-set_primary_domain')
+  assert.ok(part.approval.signature)
+  assert.deepEqual(writes, [])
+  assert.equal((await actionRows(id)).length, 0)
+
+  const res = await post({ id, lang: 'en', ...domainsPage, approvals: [{ id: part.approval.id, approved: true }] }, headers)
+  assert.equal(streamedText(await chunks(res)), 'Done.')
+  assert.deepEqual(writes, [
+    { method: 'POST', path: '/api/v2/community/custom-domain/primary', body: { community_id: 42, domain: 'shop.example.com' } },
+  ])
+  const rows = await actionRows(id)
+  assert.equal(rows.length, 1)
+  assert.deepEqual({ ...rows[0] }, {
+    owner: 'user:ivy',
+    tool: 'set_primary_domain',
+    input: { domain: 'shop.example.com' },
+    output: { domain: 'shop.example.com', is_primary: true },
+  })
+})
+
+test('domain action: denial calls nothing and logs nothing', { skip }, async () => {
+  const model = scriptedModel(toolCallParts('set_primary_domain', { domain: 'shop.example.com' }), textParts('Kept it.'))
+  const { post, writes, id, headers, part } = await startDomainAction(model)
+  const res = await post({ id, lang: 'en', ...domainsPage, approvals: [{ id: part.approval.id, approved: false }] }, headers)
+  assert.equal(streamedText(await chunks(res)), 'Kept it.')
+  assert.deepEqual(writes, [])
+  assert.equal((await actionRows(id)).length, 0)
+})
