@@ -20,6 +20,7 @@ test('filters unpublished and deleted, ranks by topic, falls back to logo', asyn
   const { ctx, calls } = makeCtx(() => json(body), anon)
   const r: any = await run(discoveryTools(ctx, createCommunityCache()).suggest_communities, { topic: 'Travel' })
   assert.equal(r.topic, 'Travel')
+  assert.equal(r.matched, true)
   assert.deepEqual(r.communities.map((c: any) => c.community_id), [4, 5])
   assert.equal(r.communities[0].category, 'Travel')
   assert.equal(r.communities[1].icon_url, 'logo5')
@@ -57,4 +58,11 @@ test('api failure returns an error and support exposes the tool', async () => {
   assert.equal(r.error, 'down')
   assert.ok('suggest_communities' in support.tools!(ctx))
   assert.match(support.guide, /suggest_communities/)
+})
+
+test('no topic match is flagged as a general pick', async () => {
+  const { ctx } = makeCtx(() => json(body), anon)
+  const r: any = await run(discoveryTools(ctx, createCommunityCache()).suggest_communities, { topic: 'quantum' })
+  assert.equal(r.matched, false)
+  assert.ok(r.communities.length > 0)
 })

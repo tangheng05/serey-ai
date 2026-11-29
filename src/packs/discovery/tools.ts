@@ -12,12 +12,14 @@ export type CommunityCache = { now: () => number; entries: Map<string, { at: num
 export const createCommunityCache = (now: () => number = Date.now): CommunityCache => ({ now, entries: new Map() })
 const sharedCache = createCommunityCache()
 
+type RawCommunity = { id: number | string; title?: string; dns?: string | null; icon_url?: string | null; logo_url?: string | null; is_publish?: boolean; deleted?: boolean }
+type RawCategory = { category_name?: string; communities?: RawCommunity[] }
 
 async function loadCommunities(ctx: ToolContext, cache: CommunityCache) {
   const key = ctx.config.sereyApiUrl
   const hit = cache.entries.get(key)
   if (hit && cache.now() - hit.at < TTL_MS) return { ok: true as const, list: hit.list }
-  const r = await callSereyApi<{ communities?: { category_name?: string; communities?: any[] }[] }>(ctx, 'GET', '/community/categories/list')
+  const r = await callSereyApi<{ communities?: RawCategory[] }>(ctx, 'GET', '/community/categories/list')
   if (!r.ok) return { ok: false as const, message: r.message }
   const list: Suggestion[] = []
   for (const cat of r.data.communities ?? []) {
@@ -62,7 +64,7 @@ export function discoveryTools(ctx: ToolContext, cache: CommunityCache = sharedC
           .sort((a, b) => b.n - a.n || a.i - b.i)
         const matched = ranked.filter((x) => x.n > 0)
         const communities = (matched.length ? matched : ranked).slice(0, MAX_RESULTS).map((x) => x.s)
-        return { topic, communities }
+        return { topic, matched: matched.length > 0, communities }
       },
     }),
   }
