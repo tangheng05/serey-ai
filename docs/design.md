@@ -109,6 +109,32 @@ Picked after web research (28 Nov 2026, sources in the conversation):
   need no search at all. This is the main speed trick.
 - Live data (communities, a creator's domains) is never in the index; it comes from tools.
 
+#### Embedding model (bake-off 2026-11-29)
+
+`npm run bench:embeddings` over `evals/retrieval.json` (40 questions: 25 en, 8 kh, 7 nl; all Help
+Center content is English, so every kh/nl question is cross-lingual), 28 chunks with a
+`Title › Heading` header, cosine in memory, CPU only on the dev Mac. Query p50/p95 after 5 warm-up
+queries; peak RSS per model in its own process.
+
+| Model | dtype | dims | recall@3 all | en | kh | nl | MRR | query p50 ms | query p95 ms | peak RSS MB | doc embed ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Xenova/multilingual-e5-small | q8 | 384 | 0.85 | 0.96 | 0.50 | 0.86 | 0.82 | 3 | 4 | 866 | 652 |
+| **Xenova/bge-m3** | **q8** | **1024** | **0.97** | **1.00** | **1.00** | **0.86** | **0.95** | **11** | **17** | **1635** | **3424** |
+| onnx-community/embeddinggemma-300m-ONNX | q8 | 768 | 0.95 | 1.00 | 0.75 | 1.00 | 0.92 | 51 | 68 | 1828 | 1890 |
+| ibm-granite/granite-embedding-97m-multilingual-r2 | fp32 | 384 | 0.90 | 1.00 | 0.63 | 0.86 | 0.84 | 4 | 8 | 1275 | 686 |
+
+Reranking the top 20 with `onnx-community/bge-reranker-v2-m3-ONNX` (q8):
+
+| Embedder | recall@3 all | en | kh | nl | MRR | rerank p95 ms | peak RSS MB (both) |
+|---|---|---|---|---|---|---|---|
+| Xenova/bge-m3 | 1.00 | 1.00 | 1.00 | 1.00 | 0.96 | 4594 | 2471 |
+| onnx-community/embeddinggemma-300m-ONNX | 1.00 | 1.00 | 1.00 | 1.00 | 0.97 | 4611 | 3311 |
+
+- **Pick: `Xenova/bge-m3`, q8 (`onnx/model_quantized.onnx`), 1024 dims.** Highest kh + overall
+  recall@3 (1.97) and query p95 17 ms, well inside the 100 ms budget.
+- **Reranker: off.** On bge-m3 it lifts recall@3 by only 0.03 (rule: ≥ 0.05) and its p95 is about
+  4.6 s against a 250 ms budget.
+
 ### Packs (how sections plug in)
 
 ```
