@@ -1,4 +1,4 @@
-import { test, mock } from 'node:test'
+import { test, mock, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { searchKnowledge, createSearchCache } from '../src/knowledge/search.ts'
 import { searchKnowledgeTool } from '../src/tools/search-knowledge.ts'
@@ -29,8 +29,15 @@ function hang(): typeof fetch {
 }
 
 function quiet() {
-  return { warn: mock.method(console, 'warn', () => {}), error: mock.method(console, 'error', () => {}) }
+  return {
+    warn: mock.method(console, 'warn', () => {}),
+    error: mock.method(console, 'error', () => {}),
+    log: mock.method(console, 'log', () => {}),
+  }
 }
+
+beforeEach(() => void quiet())
+afterEach(() => mock.restoreAll())
 
 test('sends hybrid search with lang filter and maps hits', async () => {
   const { f, calls } = fakeFetch(() => json([match]))
@@ -108,6 +115,32 @@ test('malformed body returns [] and logs error', async () => {
   const { f } = fakeFetch(() => new Response('not json'))
   assert.deepEqual(await searchKnowledge({ query: 'q', lang: 'en' }, { config, fetch: f, cache: createSearchCache() }), [])
   assert.equal(log.error.mock.callCount(), 1)
+  mock.restoreAll()
+})
+
+test('logs one structured line per search without the query', async () => {
+  const log = quiet()
+  const { f } = fakeFetch(() => json([match]))
+  const deps = { config, fetch: f, cache: createSearchCache() }
+  await searchKnowledge({ query: 'secret words', lang: 'en' }, deps)
+  await searchKnowledge({ query: 'secret words', lang: 'en' }, deps)
+  const lines = log.log.mock.calls.map((c) => c.arguments[0] as string)
+  assert.equal(lines.length, 2)
+  const [first, second] = lines.map((l) => JSON.parse(l))
+  assert.deepEqual([first.evt, first.hits, first.lang, first.cached], ['search', 1, 'en', false])
+  assert.equal(second.cached, true)
+  assert.equal(typeof first.msSearch, 'number')
+  assert.ok(lines.every((l) => !l.includes('secret')))
+  mock.restoreAll()
+})
+
+test('failures and timeouts log structured lines', async () => {
+  const log = quiet()
+  const { f } = fakeFetch(() => new Response('boom', { status: 500 }))
+  await searchKnowledge({ query: 'q', lang: 'en' }, { config, fetch: f, cache: createSearchCache() })
+  assert.equal(JSON.parse(log.error.mock.calls[0].arguments[0] as string).evt, 'search_failed')
+  await searchKnowledge({ query: 'q', lang: 'en' }, { config, fetch: hang(), cache: createSearchCache() })
+  assert.deepEqual(JSON.parse(log.warn.mock.calls[0].arguments[0] as string), { evt: 'search_timeout' })
   mock.restoreAll()
 })
 

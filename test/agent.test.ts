@@ -1,4 +1,4 @@
-import { test } from 'node:test'
+import { test, mock, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { MockLanguageModelV4 } from 'ai/test'
 import { buildAgent } from '../src/agent/build-agent.ts'
@@ -81,6 +81,9 @@ function setup(p: Pack = pack) {
   )
   return { agent, model, ids, urls }
 }
+
+beforeEach(() => void mock.method(console, 'log', () => {}))
+afterEach(() => mock.restoreAll())
 
 test('instructions: core rules, guide, then a single context line', () => {
   const a = buildInstructions(pack, { lang: 'en', page: '/a', loggedIn: false })

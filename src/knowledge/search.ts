@@ -1,4 +1,5 @@
 import type { Config } from '../config.ts'
+import { describeError } from '../chat/describe-error.ts'
 import type { Lang } from '../packs/types.ts'
 
 export type Hit = { title: string; source: string; text: string; score: number }
@@ -73,18 +74,26 @@ export async function searchKnowledge(q: Query, deps: Deps): Promise<Hit[]> {
     pack: q.pack,
     limit: q.limit ?? 6,
   })
+  const started = Date.now()
+  const logSearch = (hits: number, cached: boolean) =>
+    console.log(JSON.stringify({ evt: 'search', msSearch: Date.now() - started, hits, lang: q.lang, cached }))
   const cached = cache.get(key)
-  if (cached) return cached
+  if (cached) {
+    logSearch(cached.length, true)
+    return cached
+  }
 
   const signal = AbortSignal.timeout(TIMEOUT_MS)
   try {
     let hits = await request(q, q.lang, deps, signal)
     if (hits.length === 0 && q.lang !== 'en') hits = await request(q, 'en', deps, signal)
     cache.set(key, hits)
+    logSearch(hits.length, false)
     return hits
   } catch (err) {
-    if (signal.aborted) console.warn(`Knowledge search timed out after ${TIMEOUT_MS}ms`)
-    else console.error('Knowledge search failed', err)
+    if (signal.aborted) console.warn(JSON.stringify({ evt: 'search_timeout' }))
+    else console.error(JSON.stringify({ evt: 'search_failed', error: describeError(err) }))
+    logSearch(0, false)
     return []
   }
 }
