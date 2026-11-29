@@ -72,12 +72,12 @@ test('over budget streams the limit message, skips the model and saves the conve
   const owner = row.owner as string
   assert.equal(await usedToday(db, owner), 50)
   await addUsage(db, owner, 100)
-  const before = calls
+  const prior = calls
   const res = await post(id, anon)
   assert.equal(res.status, 200)
   const text = await res.text()
   assert.match(text, /You've reached today's assistant limit\. It resets tomorrow\./)
-  assert.equal(calls, before)
+  assert.equal(calls, prior)
   const saved = (await loadConversation(db, id, owner))!
   assert.equal(saved.length, 4)
   assert.equal((saved[3].parts[0] as any).text, "You've reached today's assistant limit. It resets tomorrow.")

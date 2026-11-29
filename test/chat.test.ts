@@ -9,6 +9,7 @@ import { loadConfig } from '../src/config.ts'
 import { createDb, type Db } from '../src/db/client.ts'
 import { migrate } from '../src/db/migrate.ts'
 import { loadConversation, saveConversation } from '../src/db/conversations.ts'
+import { addUsage } from '../src/db/usage.ts'
 import { packs } from '../src/packs/index.ts'
 import type { Pack } from '../src/packs/types.ts'
 
@@ -327,6 +328,34 @@ test('approval: request stored, forged id rejected, approval runs the tool', { s
   const done = after[1].parts.find((p: any) => p.type === 'tool-delete_thing') as any
   assert.equal(done.state, 'output-available')
   assert.equal((await post(approve(id, [{ id: part.approval.id, approved: true }]), headers)).status, 400)
+})
+
+test('approval: over the daily budget settles the approval and never runs the tool', { skip }, async () => {
+  const ran: string[] = []
+  const model = scriptedModel(toolCallParts('delete_thing', { name: 'foo' }), textParts('Deleted.'))
+  const name = `budget${randomUUID().slice(0, 8)}`
+  const headers = { authorization: `Bearer ok-${name}` }
+  const id = randomUUID()
+  const first = setup(model, { packs: [...packs, approvalPack(ran)] })
+  await (await first.post(body(id, 'delete foo', { page: '/ops' }), headers)).text()
+  const part = pendingApproval((await loadConversation(db, id, `user:${name}`))!)
+  await addUsage(db, `user:${name}`, 5)
+
+  const limited = setup(model, { config: { ...config, dailyTokenBudget: 5 }, packs: [...packs, approvalPack(ran)] })
+  const res = await limited.post(approve(id, [{ id: part.approval.id, approved: true }]), headers)
+  assert.match(await res.text(), /today's assistant limit/)
+  assert.deepEqual(ran, [])
+
+  const saved = (await loadConversation(db, id, `user:${name}`))!
+  const tool = saved[1].parts.find((p: any) => p.type === 'tool-delete_thing') as any
+  assert.equal(tool.state, 'output-error')
+  assert.equal(tool.errorText, 'Result unknown')
+  assert.equal(saved.at(-1)!.role, 'assistant')
+  assert.equal(JSON.stringify(saved).includes('approval-responded'), false)
+
+  const next = setup(scriptedModel(textParts('Back again.')), { packs: [...packs, approvalPack(ran)] })
+  const again = await next.post(body(id, 'hello', { page: '/ops' }), headers)
+  assert.equal(streamedText(await chunks(again)), 'Back again.')
 })
 
 test('approval: tampered stored input fails the signature and the tool never runs', { skip }, async () => {

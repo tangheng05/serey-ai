@@ -64,7 +64,7 @@ export function chatRoute(deps: AppDeps): Hono {
 
     if ((await usedToday(db, owner)) >= config.dailyTokenBudget) {
       const reply: UIMessage = { id: randomUUID(), role: 'assistant', parts: [{ type: 'text', text: OVER_BUDGET }] }
-      const all = [...messages, reply]
+      const all = [...settleReply(messages), reply]
       const version = await claimTurn(db, body.id, owner, pack.id, all, state?.version ?? null, TURN_LOCK_MS)
       if (version === null) return c.json({ error: 'conflict' }, 409)
       await finishTurn(db, body.id, owner, pack.id, all, version)
