@@ -13,19 +13,23 @@ import { resolveIdentity, SessionExpiredError, type Identity } from '../auth/ide
 import { buildAgent, modelId } from '../agent/build-agent.ts'
 import { packs as registeredPacks } from '../packs/index.ts'
 import { pickPack } from '../packs/pick.ts'
-import { conversationExists, loadConversation, saveConversation } from '../db/conversations.ts'
+import { claimTurn, conversationExists, finishTurn, loadConversationState } from '../db/conversations.ts'
 import { parseChatRequest } from '../chat/request.ts'
 import { applyApprovals } from '../chat/approvals.ts'
 import { bearerToken, clientIp, ownerOf } from '../chat/owner.ts'
+import { describeError } from '../chat/describe-error.ts'
 import { replyLog } from '../chat/reply-log.ts'
 import { settleReply } from '../chat/settle.ts'
 
 const FRIENDLY_ERROR = 'Sorry, something went wrong. Please try again.'
 const HISTORY = 30
 const MAX_BODY_BYTES = 64 * 1024
+const RUN_TIMEOUT_MS = 120_000
+// Outlasts the run timeout, so a crashed run only blocks the conversation briefly.
+const TURN_LOCK_MS = RUN_TIMEOUT_MS + 60_000
 
 const logError = (evt: string, err: unknown, conversationId?: string) =>
-  console.error(JSON.stringify({ evt, conversationId, error: err instanceof Error ? `${err.name}: ${err.message}` : String(err) }))
+  console.error(JSON.stringify({ evt, conversationId, error: describeError(err) }))
 
 export function chatRoute(deps: AppDeps): Hono {
   const { config, db } = deps
@@ -49,12 +53,12 @@ export function chatRoute(deps: AppDeps): Hono {
     }
 
     const owner = ownerOf(identity, config.serviceKey)
-    const stored = await loadConversation(db, body.id, owner)
-    if (!stored && (await conversationExists(db, body.id))) return c.json({ error: 'not_found' }, 404)
+    const state = await loadConversationState(db, body.id, owner)
+    if (!state && (await conversationExists(db, body.id))) return c.json({ error: 'not_found' }, 404)
 
-    const messages = body.approvals
-      ? applyApprovals(stored ?? [], body.approvals)
-      : [...(stored ?? []), body.message as UIMessage]
+    // Settling here also covers a run that crashed before it could save.
+    const stored = settleReply(state?.messages ?? [])
+    const messages = body.approvals ? applyApprovals(stored, body.approvals) : [...stored, body.message as UIMessage]
     if (!messages) return c.json({ error: 'invalid_approval' }, 400)
 
     const pack = pickPack(body.page, identity, body.communityId, deps.packs ?? registeredPacks)
@@ -71,9 +75,19 @@ export function chatRoute(deps: AppDeps): Hono {
       return c.json({ error: 'invalid_messages' }, 400)
     }
 
+    // Claiming the turn before streaming makes each approval (and each message) run at most once.
+    const claimed = await claimTurn(db, body.id, owner, pack.id, messages, state?.version ?? null, TURN_LOCK_MS)
+    if (claimed === null) return c.json({ error: 'conflict' }, 409)
+
     const log = replyLog({ conversationId: body.id, pack: pack.id, model: modelId(pack, config) }, now)
-    const save = (all: UIMessage[]) =>
-      saveConversation(db, body.id, owner, pack.id, settleReply(all)).catch((err) => logError('save_failed', err, body.id))
+    const save = async (all: UIMessage[]) => {
+      try {
+        const saved = await finishTurn(db, body.id, owner, pack.id, settleReply(all), claimed)
+        if (!saved) console.error(JSON.stringify({ evt: 'save_conflict', conversationId: body.id }))
+      } catch (err) {
+        logError('save_failed', err, body.id)
+      }
+    }
     const onError = (err: unknown) => {
       // The SDK calls onError again with the error part it streamed; that one is ours.
       if (!(err instanceof Error && err.message === FRIENDLY_ERROR)) logError('chat_failed', err, body.id)
@@ -85,6 +99,7 @@ export function chatRoute(deps: AppDeps): Hono {
         agent,
         uiMessages,
         originalMessages: messages,
+        timeout: { totalMs: RUN_TIMEOUT_MS },
         generateMessageId: randomUUID,
         experimental_transform: log.transform,
         onStepEnd: log.onStepEnd,

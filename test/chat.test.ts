@@ -32,12 +32,25 @@ const config = loadConfig({
 
 const FRIENDLY = 'Sorry, something went wrong. Please try again.'
 
-// Bearer jwt "<tag>-<name>": tag "ok" resolves to user <name>, "expired" → 401, "down" → 500.
+// Bearer jwt "<tag>-<name>": "expired" → 401, "down" → 500, any other tag resolves to user <name>.
+let barrier: { waiting: number; release: () => void; ready: Promise<void> } | undefined
+
+function holdIdentityCalls(count: number) {
+  let release!: () => void
+  const ready = new Promise<void>((r) => (release = r))
+  barrier = { waiting: count, release, ready }
+}
+
 const sereyApi = (async (input: string, init: RequestInit) => {
   const auth = (init.headers as Record<string, string>).authorization
   const [tag, name] = auth.replace('Bearer ', '').split('-')
   if (tag === 'expired') return new Response('{}', { status: 401 })
   if (tag === 'down') return new Response('{}', { status: 500 })
+  if (barrier) {
+    const b = barrier
+    if (--b.waiting === 0) b.release()
+    await b.ready
+  }
   return Response.json(
     input.endsWith('/permission-by-current-user') ? { community_owner: { owned_ids: [] } } : { account: { name } },
   )
@@ -329,7 +342,10 @@ test('approval: tampered stored input fails the signature and the tool never run
   const logged = errors.mock.calls.map((c) => JSON.parse(String(c.arguments[0])))
   assert.equal(logged.length, 1)
   assert.match(logged[0].error, /InvalidToolApprovalSignatureError/)
-  assert.ok(pendingApproval((await loadConversation(db, id, 'user:erin'))!), 'failed approval is pending again')
+
+  const settled = (await loadConversation(db, id, 'user:erin'))!.at(-1)!.parts.find((p: any) => p.type === 'tool-delete_thing') as any
+  assert.equal(settled.state, 'output-error')
+  assert.equal((await post(approve(id, [{ id: part.approval.id, approved: true }]), headers)).status, 400)
 
   const next = await post(body(id, 'never mind', { page: '/ops' }), headers)
   assert.equal(streamedText(await chunks(next)), 'Deleted.')
@@ -344,4 +360,76 @@ test('approval: denial answers without running the tool', { skip }, async () => 
   const res = await post(approve(id, [{ id: part.approval.id, approved: false, reason: 'no' }]), headers)
   assert.equal(streamedText(await chunks(res)), 'Okay, kept it.')
   assert.deepEqual(ran, [])
+})
+
+test('approval: parallel confirms run the tool once', { skip }, async () => {
+  const ran: string[] = []
+  const model = scriptedModel(toolCallParts('delete_thing', { name: 'foo' }), textParts('Deleted.'))
+  const { post, id, stored } = await startApproval(ran, model)
+  const part = pendingApproval(stored)
+  holdIdentityCalls(4)
+  const responses = await Promise.all(
+    ['tap1-erin', 'tap2-erin'].map((jwt) => post(approve(id, [{ id: part.approval.id, approved: true }]), { authorization: `Bearer ${jwt}` })),
+  )
+  barrier = undefined
+  await Promise.all(responses.map((r) => r.text()))
+  const statuses = responses.map((r) => r.status).sort()
+  assert.equal(statuses[0], 200)
+  assert.ok([400, 409].includes(statuses[1]), String(statuses[1]))
+  assert.deepEqual(ran, ['foo'])
+})
+
+test('parallel messages on one conversation: one wins, the other gets 409', { skip }, async () => {
+  const { post } = setup(scriptedModel(textParts('ok')))
+  const id = randomUUID()
+  await (await post(body(id, 'first'), { authorization: 'Bearer ok-gina' })).text()
+  holdIdentityCalls(4)
+  const responses = await Promise.all(
+    ['a1-gina', 'a2-gina'].map((jwt, i) => post(body(id, `parallel ${i}`), { authorization: `Bearer ${jwt}` })),
+  )
+  barrier = undefined
+  await Promise.all(responses.map((r) => r.text()))
+  assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409])
+  assert.equal((await loadConversation(db, id, 'user:gina'))?.length, 4)
+})
+
+test('approval: a run that died after approving is settled as unknown, never re-offered', { skip }, async () => {
+  const ran: string[] = []
+  const model = scriptedModel(toolCallParts('delete_thing', { name: 'foo' }), textParts('Noted.'))
+  const { post, id, headers, stored } = await startApproval(ran, model)
+  const part = pendingApproval(stored)
+  part.state = 'approval-responded'
+  part.approval = { ...part.approval, approved: true }
+  await saveConversation(db, id, 'user:erin', 'ops', stored)
+
+  assert.equal((await post(approve(id, [{ id: part.approval.id, approved: true }]), headers)).status, 400)
+  const res = await post(body(id, 'did it work?', { page: '/ops' }), headers)
+  assert.equal(streamedText(await chunks(res)), 'Noted.')
+  assert.deepEqual(ran, [])
+  const after = (await loadConversation(db, id, 'user:erin'))!
+  const settled = after[1].parts.find((p: any) => p.type === 'tool-delete_thing') as any
+  assert.equal(settled.state, 'output-error')
+  assert.equal(after.length, 4)
+})
+
+test('error logs never contain conversation text', { skip }, async () => {
+  const errors = mock.method(console, 'error', () => {})
+  const id = randomUUID()
+  await saveConversation(db, id, 'user:hal', 'support', [
+    { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'top secret plan' }] },
+    { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: 42, note: 'top secret reply' } as never] },
+  ])
+  const { post } = setup(scriptedModel(textParts('x')))
+  assert.equal((await post(body(id, 'more secrets'), { authorization: 'Bearer ok-hal' })).status, 400)
+
+  const ran: string[] = []
+  const model = scriptedModel(toolCallParts('delete_thing', { nope: 'top secret input' }), textParts('ok'))
+  const { post: postOps } = setup(model, { packs: [...packs, approvalPack(ran)] })
+  await (await postOps(body(randomUUID(), 'delete it', { page: '/ops' }), { authorization: 'Bearer ok-hal' })).text()
+  errors.mock.restore()
+
+  const lines = errors.mock.calls.map((c) => String(c.arguments[0]))
+  assert.ok(lines.some((l) => l.includes('invalid_messages')))
+  assert.ok(lines.some((l) => l.includes('chat_failed')))
+  for (const line of lines) assert.ok(!/secret/.test(line), line)
 })

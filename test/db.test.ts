@@ -4,7 +4,15 @@ import { randomUUID } from 'node:crypto'
 import type { UIMessage } from 'ai'
 import { createDb, type Db } from '../src/db/client.ts'
 import { migrate } from '../src/db/migrate.ts'
-import { loadConversation, saveConversation, purgeOldConversations, schedulePurge } from '../src/db/conversations.ts'
+import {
+  claimTurn,
+  finishTurn,
+  loadConversation,
+  loadConversationState,
+  purgeOldConversations,
+  saveConversation,
+  schedulePurge,
+} from '../src/db/conversations.ts'
 
 const url = process.env.TEST_DATABASE_URL
 const skip = url ? false : 'TEST_DATABASE_URL not set (docker compose up -d db)'
@@ -24,7 +32,7 @@ test('migrate is idempotent and tracked', { skip }, async () => {
   const rows = await db`select name from schema_migrations order by name`
   assert.deepEqual(
     rows.map((r) => r.name),
-    ['001_init.sql'],
+    ['001_init.sql', '002_conversation_turns.sql'],
   )
 })
 
@@ -52,6 +60,32 @@ test('save never takes over another owner\'s conversation', { skip }, async () =
   await saveConversation(db, id, 'user:b', 'support', [msg('user', 'theirs')])
   const stored = await loadConversation(db, id, 'user:a')
   assert.equal((stored![0].parts[0] as { text: string }).text, 'mine')
+})
+
+test('turns: compare-and-swap on version, one turn at a time, stale locks expire', { skip }, async () => {
+  await migrate(db)
+  const id = randomUUID()
+  const first = [msg('user', 'hi')]
+  const v0 = await claimTurn(db, id, 'user:a', 'support', first, null, 60_000)
+  assert.notEqual(v0, null)
+  assert.equal(await claimTurn(db, id, 'user:a', 'support', first, null, 60_000), null)
+  assert.equal(await claimTurn(db, id, 'user:a', 'support', first, v0, 60_000), null, 'busy')
+
+  const done = [...first, msg('assistant', 'hello')]
+  assert.equal(await finishTurn(db, id, 'user:a', 'support', done, v0!), true)
+  assert.equal(await finishTurn(db, id, 'user:a', 'support', done, v0!), false)
+  const state = (await loadConversationState(db, id, 'user:a'))!
+  assert.deepEqual(state.messages, done)
+
+  const [a, b] = await Promise.all([
+    claimTurn(db, id, 'user:a', 'support', done, state.version, 0),
+    claimTurn(db, id, 'user:a', 'support', done, state.version, 0),
+  ])
+  assert.equal([a, b].filter((v) => v === null).length, 1)
+  const won = (a ?? b)!
+  assert.equal(await claimTurn(db, id, 'user:b', 'support', done, won, 0), null, 'other owner')
+  assert.notEqual(await claimTurn(db, id, 'user:a', 'support', done, won, 0), null, 'expired lock')
+  assert.equal(await loadConversationState(db, id, 'user:b'), null)
 })
 
 test('purge removes conversations older than the cutoff', { skip }, async () => {

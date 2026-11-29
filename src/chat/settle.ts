@@ -2,15 +2,23 @@ import { isToolUIPart, type UIMessage } from 'ai'
 
 type Part = UIMessage['parts'][number]
 
-// After a failed or cancelled run: approvals that never ran go back to pending, tool calls without a result are dropped.
+const UNKNOWN = 'Result unknown'
+
+// A run that stopped mid-tool may or may not have acted, so it is recorded as unknown and never offered again.
 function settlePart(part: Part): Part | null {
   if (!isToolUIPart(part)) return part
-  if (part.state === 'approval-responded') {
-    const { approved: _a, reason: _r, ...approval } = part.approval
-    return { ...part, state: 'approval-requested', approval } as Part
+  switch (part.state) {
+    case 'approval-responded':
+      return part.approval.approved
+        ? ({ ...part, state: 'output-error', errorText: UNKNOWN, approval: { ...part.approval, approved: true } } as Part)
+        : ({ ...part, state: 'output-denied', approval: { ...part.approval, approved: false } } as Part)
+    case 'input-available':
+      return { ...part, state: 'output-error', errorText: UNKNOWN } as Part
+    case 'input-streaming':
+      return null
+    default:
+      return part
   }
-  if (part.state === 'input-streaming' || part.state === 'input-available') return null
-  return part
 }
 
 export function settleReply(messages: UIMessage[]): UIMessage[] {
