@@ -9,14 +9,14 @@ import {
   type UIMessage,
 } from 'ai'
 import type { AppDeps } from '../app.ts'
-import { resolveIdentity, SessionExpiredError, type Identity } from '../auth/identity.ts'
 import { buildAgent, modelId } from '../agent/build-agent.ts'
 import { packs as registeredPacks } from '../packs/index.ts'
 import { pickPack } from '../packs/pick.ts'
 import { claimTurn, conversationExists, finishTurn, loadConversationState } from '../db/conversations.ts'
 import { parseChatRequest } from '../chat/request.ts'
 import { applyApprovals } from '../chat/approvals.ts'
-import { bearerToken, clientIp, ownerOf } from '../chat/owner.ts'
+import { rateLimited, resolveOwner } from '../chat/resolve-owner.ts'
+import { createRateLimiter } from '../rate-limit.ts'
 import { describeError } from '../chat/describe-error.ts'
 import { replyLog } from '../chat/reply-log.ts'
 import { settleReply } from '../chat/settle.ts'
@@ -34,7 +34,8 @@ const logError = (evt: string, err: unknown, conversationId?: string) =>
 export function chatRoute(deps: AppDeps): Hono {
   const { config, db } = deps
   const now = deps.now ?? Date.now
-  const fetch = deps.fetch ?? globalThis.fetch
+  const userLimiter = createRateLimiter({ perMinute: 20, perDay: 300, now })
+  const anonLimiter = createRateLimiter({ perMinute: 8, perDay: 60, now })
 
   const tooLarge = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: 'invalid_request' }, 413) })
 
@@ -42,17 +43,13 @@ export function chatRoute(deps: AppDeps): Hono {
     const body = parseChatRequest(await c.req.json().catch(() => null))
     if (!body) return c.json({ error: 'invalid_request' }, 400)
 
-    let identity: Identity
-    try {
-      const jwt = bearerToken(c.req.header('authorization'))
-      identity = await resolveIdentity({ jwt, ip: clientIp(c) }, { config, fetch, now })
-    } catch (err) {
-      if (err instanceof SessionExpiredError) return c.json({ error: 'session_expired' }, 401)
-      logError('identity_failed', err)
-      return c.json({ error: 'upstream_unavailable' }, 502)
-    }
+    const resolved = await resolveOwner(c, deps)
+    if (resolved instanceof Response) return resolved
+    const { identity, owner } = resolved
 
-    const owner = ownerOf(identity, config.serviceKey)
+    const taken = (identity.kind === 'user' ? userLimiter : anonLimiter).take(owner)
+    if (!taken.ok) return rateLimited(c, taken.retryAfterSec)
+
     const state = await loadConversationState(db, body.id, owner)
     if (!state && (await conversationExists(db, body.id))) return c.json({ error: 'not_found' }, 404)
 

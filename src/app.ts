@@ -6,6 +6,7 @@ import type { Pack } from './packs/types.ts'
 import { requireServiceKey } from './auth/service-key.ts'
 import { health } from './routes/health.ts'
 import { chatRoute } from './routes/chat.ts'
+import { feedbackRoute } from './routes/feedback.ts'
 
 export type AppDeps = {
   config: Config
@@ -21,5 +22,6 @@ export function createApp(deps: AppDeps): Hono {
   app.route('/', health)
   app.use('/v1/*', requireServiceKey(deps.config.serviceKey))
   app.route('/', chatRoute(deps))
+  app.route('/', feedbackRoute(deps))
   return app
 }
