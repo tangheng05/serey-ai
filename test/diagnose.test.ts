@@ -8,11 +8,13 @@ import { makeCtx, json } from './support/ctx.ts'
 const opts = { toolCallId: 't', messages: [] } as any
 const err = (code: string) => Object.assign(new Error(code), { code })
 
-type Zone = { cname?: Record<string, string[]>; txt?: Record<string, string[][]>; ns?: Record<string, string[]> }
+type Zone = { a?: Record<string, string[]>; cname?: Record<string, string[]>; txt?: Record<string, string[][]>; ns?: Record<string, string[]> }
 const resolver = (z: Zone): Resolver => ({
   resolveCname: async (n) => z.cname?.[n] ?? Promise.reject(err('ENODATA')),
   resolveTxt: async (n) => z.txt?.[n] ?? Promise.reject(err('ENODATA')),
   resolveNs: async (n) => z.ns?.[n] ?? Promise.reject(err('ENODATA')),
+  resolve4: async (n) => z.a?.[n] ?? Promise.reject(err('ENODATA')),
+  resolve6: async () => Promise.reject(err('ENODATA')),
 })
 
 const payload = (domain: string) => ({
@@ -70,13 +72,33 @@ test('doubled host', async () => {
 })
 
 test('apex CNAME gives the registrar workaround', async () => {
-  const r = await diagnose('example.com', { ns: { 'example.com': ['dns1.registrar-servers.com'] } })
-  assert.equal(r.registrar, 'namecheap')
-  assert.match(r.records[0].hint, /can't sit on the root domain.*ALIAS/)
+  const r = await diagnose('example.com', { ns: { 'example.com': ['ns1.domaincontrol.com'] } })
+  assert.equal(r.registrar, 'godaddy')
+  assert.match(r.records[0].hint, /can't sit on the root domain.*forward/i)
+})
+
+test('flattened apex matching the target is ok', async () => {
+  const r = await diagnose('example.com', {
+    a: { 'example.com': ['1.2.3.4'], 'edge.serey.io': ['1.2.3.4', '5.6.7.8'] },
+    ns: { 'example.com': ['amy.ns.cloudflare.com'] },
+  })
+  assert.deepEqual([r.records[0].ok, r.records[0].found, r.records[0].hint], [true, ['1.2.3.4'], null])
+})
+
+test('apex pointing at other addresses is flagged', async () => {
+  const r = await diagnose('example.com', { a: { 'example.com': ['9.9.9.9'], 'edge.serey.io': ['1.2.3.4'] } })
+  assert.match(r.records[0].hint, /points to `9\.9\.9\.9`; change it to `edge\.serey\.io`/)
+})
+
+test('cloudflare apex wording never says can\'t', async () => {
+  const r = await diagnose('example.com', { ns: { 'example.com': ['amy.ns.cloudflare.com'] } })
+  assert.equal(r.registrar, 'cloudflare')
+  assert.doesNotMatch(r.records[0].hint, /can't/)
+  assert.match(r.records[0].hint, /CNAME with name `@`/)
 })
 
 test('timeout gives retry hint and empty found', async () => {
-  const hang: Resolver = { resolveCname: () => new Promise(() => {}), resolveTxt: () => new Promise(() => {}), resolveNs: () => new Promise(() => {}) }
+  const hang: Resolver = { resolveCname: () => new Promise(() => {}), resolveTxt: () => new Promise(() => {}), resolveNs: () => new Promise(() => {}), resolve4: () => new Promise(() => {}), resolve6: () => new Promise(() => {}) }
   const r = await diagnose('www.example.com', {}, 20, hang)
   assert.ok(r.records.every((x: any) => x.found.length === 0 && x.hint === "We couldn't look this up yet; try again in a minute."))
 })

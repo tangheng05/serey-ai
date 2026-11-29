@@ -4,6 +4,8 @@ export type Resolver = {
   resolveCname(name: string): Promise<string[]>
   resolveTxt(name: string): Promise<string[][]>
   resolveNs(name: string): Promise<string[]>
+  resolve4(name: string): Promise<string[]>
+  resolve6(name: string): Promise<string[]>
 }
 
 export type DiagnosedRecord = {
@@ -63,6 +65,16 @@ async function lookup(deps: DiagnoseDeps, run: () => Promise<string[]>): Promise
   }
 }
 
+const FLATTENING = new Set(['cloudflare', 'namecheap', 'porkbun'])
+
+const addresses = async (deps: DiagnoseDeps, name: string) => {
+  const [v4, v6] = await Promise.all([
+    lookup(deps, () => deps.resolver.resolve4(name)),
+    lookup(deps, () => deps.resolver.resolve6(name)),
+  ])
+  return [...v4, ...v6]
+}
+
 const fetchFound = (deps: DiagnoseDeps, type: 'CNAME' | 'TXT', name: string) =>
   lookup(deps, async () =>
     type === 'CNAME' ? deps.resolver.resolveCname(name) : (await deps.resolver.resolveTxt(name)).map((c) => c.join('')),
@@ -107,8 +119,22 @@ async function diagnoseOne(deps: DiagnoseDeps, e: Expected, domain: string, regi
       return { ...base, found, ok: false, hint: 'Type only `www` as the name; your registrar adds the domain itself.' }
     }
   }
-  if (e.type === 'CNAME' && isApex(domain) && norm(e.host) === norm(domain)) {
-    return { ...base, found, ok: false, hint: `A CNAME can't sit on the root domain. ${apexWorkaround(registrar)}` }
+  const apexCname = e.type === 'CNAME' && isApex(domain) && norm(e.host) === norm(domain)
+  if (apexCname) {
+    // Flattened CNAME/ALIAS records answer with addresses, so compare them with the target's.
+    try {
+      const [mine, theirs] = await Promise.all([addresses(deps, e.host), addresses(deps, e.expected)])
+      if (mine.length && mine.some((a) => theirs.includes(a))) return { ...base, found: mine, ok: true, hint: null }
+      if (mine.length) {
+        return { ...base, found: mine, ok: false, hint: `This record points to \`${mine[0]}\`; change it to \`${e.expected}\`. ${apexWorkaround(registrar)}` }
+      }
+    } catch {
+      return { ...base, found: [], ok: false, hint: TRY_AGAIN }
+    }
+  }
+  if (apexCname) {
+    const lead = FLATTENING.has(registrar ?? '') ? '' : "A CNAME can't sit on the root domain. "
+    return { ...base, found, ok: false, hint: `${lead}${apexWorkaround(registrar)}` }
   }
   return { ...base, found, ok: false, hint: 'Add this record.' }
 }
