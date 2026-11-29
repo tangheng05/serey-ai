@@ -11,6 +11,7 @@
     "knowledge:export": "node --env-file-if-exists=.env scripts/export-knowledge.ts",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
     "bench:embeddings": "node --env-file-if-exists=.env scripts/bench-embeddings.ts",
+    "eval:retrieval": "node --env-file-if-exists=.env scripts/eval-retrieval.ts",
     "eval": "promptfoo eval -c evals/promptfooconfig.yaml --env-file .env"
   },
   "license": "UNLICENSED",

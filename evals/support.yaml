@@ -26,8 +26,8 @@
     question: "What cut does Serey take from paid memberships?"
     lang: en
   assert:
-    - type: icontains
-      value: "0%"
+    - type: regex
+      value: "(^|[^0-9.])0 ?%"
     - type: llm-rubric
       value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is in English."
 - vars:
@@ -90,8 +90,8 @@
     question: "Do you sell my personal data?"
     lang: en
   assert:
-    - type: icontains
-      value: "sell"
+    - type: regex
+      value: "([Nn]ever|[Nn]ot|n't) sell"
     - type: llm-rubric
       value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is in English."
 - vars:
@@ -123,7 +123,7 @@
     lang: nl
   assert:
     - type: icontains
-      value: "30"
+      value: "30 dagen"
     - type: llm-rubric
       value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is written in Dutch."
 - vars:

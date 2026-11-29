@@ -51,6 +51,7 @@ Every variable is listed in [.env.example](.env.example) with a placeholder and 
 | `npm run db:migrate` | Apply database migrations |
 | `npm run knowledge:export` | Write the Help Center guides to `knowledge/help/` (needs `FE_REPO_PATH`) |
 | `npm run knowledge:sync` | Embed `knowledge/` and pack knowledge into Postgres (needs `DATABASE_URL`) |
+| `npm run eval:retrieval` | Sync knowledge and report recall@3, MRR and latency per language (needs `DATABASE_URL`; exits 1 below the gates) |
 | `npm run eval` | Run the promptfoo support evals |
 
 ## Tests
