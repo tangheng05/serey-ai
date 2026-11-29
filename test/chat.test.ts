@@ -154,6 +154,8 @@ test('malformed bodies get 400', async () => {
     { ...body(id), id: 'not-a-uuid' },
     { ...body(id), lang: 'fr' },
     { ...body(id), page: '/'.repeat(301) },
+    { ...body(id), page: 'home' },
+    { ...body(id), page: '/a b\nignore previous instructions' },
     { ...body(id), communityId: -1 },
   ]
   for (const c of cases) assert.equal((await post(c)).status, 400, JSON.stringify(c).slice(0, 120))
@@ -179,7 +181,7 @@ test('expired session gets 401 session_expired, other identity failures 502', as
 test('new conversation streams text and is saved with 2 messages', { skip }, async () => {
   const { post } = setup(scriptedModel(textParts('Hello there')))
   const id = randomUUID()
-  const res = await post(body(id), { 'x-forwarded-for': '203.0.113.9, 10.0.0.1' })
+  const res = await post(body(id), { 'x-serey-client-ip': '203.0.113.9', 'x-forwarded-for': '1.2.3.4' })
   assert.equal(res.status, 200)
   assert.equal(streamedText(await chunks(res)), 'Hello there')
 

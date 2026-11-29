@@ -49,7 +49,7 @@ test('9th anonymous chat request in a minute gets 429', async () => {
   const post = () =>
     app.request('/v1/chat', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-service-key': 'svc', 'x-forwarded-for': '198.51.100.7' },
+      headers: { 'content-type': 'application/json', 'x-service-key': 'svc', 'x-serey-client-ip': '198.51.100.7' },
       body: JSON.stringify({ id: randomUUID(), approvals: [{ id: 'a', approved: true }], page: '/home', lang: 'en' }),
     })
   for (let i = 0; i < 8; i++) assert.equal((await post()).status, 400)
@@ -61,4 +61,23 @@ test('9th anonymous chat request in a minute gets 429', async () => {
   assert.equal(limited.headers.get('retry-after'), String(json.retryAfterSec))
   t += 60_000
   assert.equal((await post()).status, 400)
+})
+
+test('rate limit keys on x-serey-client-ip, not x-forwarded-for', async () => {
+  const app = createApp({
+    config,
+    db: (async () => []) as unknown as Db,
+    now: () => 5_000_000,
+    fetch: (async () => new Response('{}', { status: 500 })) as unknown as typeof fetch,
+  })
+  const post = (headers: Record<string, string>) =>
+    app.request('/v1/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-service-key': 'svc', ...headers },
+      body: JSON.stringify({ id: randomUUID(), approvals: [{ id: 'a', approved: true }], page: '/home', lang: 'en' }),
+    })
+  for (let i = 0; i < 8; i++) assert.equal((await post({ 'x-serey-client-ip': '198.51.100.8', 'x-forwarded-for': `10.0.0.${i}` })).status, 400)
+  assert.equal((await post({ 'x-serey-client-ip': '198.51.100.8', 'x-forwarded-for': '10.0.0.99' })).status, 429)
+  for (let i = 0; i < 8; i++) assert.equal((await post({ 'x-forwarded-for': `10.1.0.${i}` })).status, 400)
+  assert.equal((await post({ 'x-forwarded-for': '10.1.0.99' })).status, 429)
 })

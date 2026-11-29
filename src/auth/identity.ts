@@ -12,7 +12,7 @@ export class SessionExpiredError extends Error {
   }
 }
 
-type Deps = { config: Config; fetch: typeof fetch; now: () => number }
+type Deps = { config: Config; fetch: typeof fetch; now: () => number; timeoutMs?: number }
 
 const TTL_MS = 10 * 60 * 1000
 const MAX_ENTRIES = 5000
@@ -25,7 +25,7 @@ async function call(deps: Deps, jwt: string, method: string, path: string): Prom
   const { config } = deps
   const headers: Record<string, string> = { [config.sereyApiTokenHeader]: `Bearer ${jwt}` }
   if (config.sereyInternalProxySecret) headers['x-internal-proxy-secret'] = config.sereyInternalProxySecret
-  const res = await deps.fetch(`${config.sereyApiUrl}${path}`, { method, headers })
+  const res = await deps.fetch(`${config.sereyApiUrl}${path}`, { method, headers, signal: AbortSignal.timeout(deps.timeoutMs ?? 5000) })
   if (res.status === 401) throw new SessionExpiredError()
   if (!res.ok) throw new Error(`serey-api ${path} failed with ${res.status}`)
   return res.json()

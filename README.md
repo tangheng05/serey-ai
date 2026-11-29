@@ -21,6 +21,13 @@ npm run dev
 
 Check it with `curl localhost:8080/health`.
 
+## API
+
+Every `/v1/*` call comes from the fe proxy and needs `x-service-key`. The proxy also sets:
+
+- `x-serey-client-ip`: the visitor's IP, used for anonymous rate limits. `x-forwarded-for` is ignored; without the header the socket address is used.
+- the user's JWT as `Authorization: Bearer <jwt>` when logged in.
+
 ## Environment
 
 Every variable is listed in [.env.example](.env.example) with a placeholder and a note where needed.

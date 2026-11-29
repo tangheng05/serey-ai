@@ -3,9 +3,9 @@ import type { Context } from 'hono'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import type { Identity } from '../auth/identity.ts'
 
-// The fe proxy is trusted (it holds the service key), so its x-forwarded-for is too.
+// Only the fe proxy (it holds the service key) sets x-serey-client-ip; x-forwarded-for is client-controlled.
 export function clientIp(c: Context): string {
-  const forwarded = c.req.header('x-forwarded-for')?.split(',')[0]?.trim()
+  const forwarded = c.req.header('x-serey-client-ip')?.trim()
   if (forwarded) return forwarded
   try {
     return getConnInfo(c).remote.address ?? 'unknown'

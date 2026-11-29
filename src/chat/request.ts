@@ -19,7 +19,7 @@ const chatRequest = z
     id: z.uuid(),
     message: userMessage.optional(),
     approvals: z.array(approvalResponse).min(1).max(20).optional(),
-    page: z.string().max(300),
+    page: z.string().max(300).regex(/^\/[\w\-./]*$/),
     communityId: z.number().int().positive().optional(),
     lang: z.enum(['en', 'kh', 'nl']),
   })

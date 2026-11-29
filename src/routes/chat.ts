@@ -96,6 +96,7 @@ export function chatRoute(deps: AppDeps): Hono {
         agent,
         uiMessages,
         originalMessages: messages,
+        abortSignal: c.req.raw.signal,
         timeout: { totalMs: RUN_TIMEOUT_MS },
         generateMessageId: randomUUID,
         experimental_transform: log.transform,

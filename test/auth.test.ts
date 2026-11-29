@@ -100,3 +100,14 @@ test('other serey-api failures throw a plain error', async () => {
     (e: Error) => !(e instanceof SessionExpiredError) && /500/.test(e.message),
   )
 })
+
+test('hung serey-api rejects once the timeout passes', async () => {
+  const f = ((_url: string, init: RequestInit) =>
+    new Promise((_res, rej) => init.signal?.addEventListener('abort', () => rej(init.signal!.reason)))) as unknown as typeof fetch
+  const start = Date.now()
+  await assert.rejects(
+    resolveIdentity({ jwt: 'jwt-e', ip: 'x' }, { config: loadConfig(env), fetch: f, now: () => 0, timeoutMs: 50 }),
+    (e: Error) => !(e instanceof SessionExpiredError),
+  )
+  assert.ok(Date.now() - start < 1000)
+})
