@@ -5,10 +5,13 @@ import { callSereyApi } from '../../../serey-api/client.ts'
 
 const NO_COMMUNITY = { error: 'Open the dashboard for one of your platforms first.' }
 
-type Order = { id: number | string; domain: string; status: string; price_usd?: number; payment_method?: string; auto_renew?: boolean; last_error?: string | null }
+type Order = { community_id?: number | string; id: number | string; domain: string; status: string; price_usd?: number; payment_method?: string; auto_renew?: boolean; last_error?: string | null }
 
-async function fetchOrders(ctx: ToolContext) {
-  return callSereyApi<{ orders: Order[] }>(ctx, 'GET', '/community/domain/orders')
+async function fetchOrders(ctx: ToolContext, communityId: number) {
+  const r = await callSereyApi<{ orders: Order[] }>(ctx, 'GET', '/community/domain/orders')
+  if (!r.ok) return r
+  const orders = (r.data.orders ?? []).filter((o) => String(o.community_id) === String(communityId))
+  return { ok: true as const, data: { orders } }
 }
 
 export function domainReadTools(ctx: ToolContext) {
@@ -66,7 +69,7 @@ export function domainReadTools(ctx: ToolContext) {
       execute: scoped(async (id) => {
         const [domains, orders] = await Promise.all([
           callSereyApi<any>(ctx, 'GET', '/community/custom-domains', { query: { community_id: id } }),
-          fetchOrders(ctx),
+          fetchOrders(ctx, id),
         ])
         if (!domains.ok) return { error: domains.message }
         if (!orders.ok) return { error: orders.message }
@@ -90,8 +93,8 @@ export function domainReadTools(ctx: ToolContext) {
     get_domain_order: tool({
       description: 'Look up one domain order by its id.',
       inputSchema: z.object({ order_id: z.union([z.number(), z.string()]) }),
-      execute: scoped(async (_id, { order_id }: { order_id: number | string }) => {
-        const r = await fetchOrders(ctx)
+      execute: scoped(async (id, { order_id }: { order_id: number | string }) => {
+        const r = await fetchOrders(ctx, id)
         if (!r.ok) return { error: r.message }
         const o = (r.data.orders ?? []).find((x) => String(x.id) === String(order_id))
         if (!o) return { error: 'Order not found.' }

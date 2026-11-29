@@ -12,13 +12,13 @@ export async function callSereyApi<T>(
   opts: { query?: Record<string, string | number>; body?: unknown } = {},
 ): Promise<SereyApiResult<T>> {
   const { config, identity } = ctx
-  const url = new URL(`${config.sereyApiUrl}/api/v2${path}`)
-  for (const [k, v] of Object.entries(opts.query ?? {})) url.searchParams.set(k, String(v))
   const headers: Record<string, string> = {}
   if (identity.kind === 'user') headers[config.sereyApiTokenHeader] = `Bearer ${identity.jwt}`
   if (config.sereyInternalProxySecret) headers['x-internal-proxy-secret'] = config.sereyInternalProxySecret
   if (opts.body !== undefined) headers['content-type'] = 'application/json'
   try {
+    const url = new URL(`${config.sereyApiUrl}/api/v2${path}`)
+    for (const [k, v] of Object.entries(opts.query ?? {})) url.searchParams.set(k, String(v))
     const res = await ctx.fetch(url, {
       method,
       headers,
@@ -30,6 +30,7 @@ export async function callSereyApi<T>(
       const text = json?.message ?? json?.error
       return { ok: false, status: res.status, message: typeof text === 'string' && text ? text : FALLBACK }
     }
+    if (json === null || typeof json !== 'object') return { ok: false, status: res.status, message: FALLBACK }
     return { ok: true, data: json as T }
   } catch {
     return { ok: false, status: 0, message: FALLBACK }

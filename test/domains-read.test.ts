@@ -6,7 +6,7 @@ import { makeCtx, json } from './support/ctx.ts'
 const opts = { toolCallId: 't', messages: [] } as any
 const run = (t: any, input: unknown) => t.execute(input, opts)
 
-const orders = { orders: [{ id: 7, domain: 'a.com', status: 'failed', price_usd: 12, payment_method: 'khqr', auto_renew: true, last_error: 'card declined' }] }
+const orders = { orders: [{ community_id: 42, id: 7, domain: 'a.com', status: 'failed', price_usd: 12, payment_method: 'khqr', auto_renew: true, last_error: 'card declined' }] }
 
 test('suggest_domains maps fields and scopes to the community', async () => {
   const { ctx, calls } = makeCtx(() => json({ keyword: 'cafe', suggestions: [{ domain: 'cafe.com', tld: 'com', available: true, price_per_year_usd: 12, price_usd: 12, currency: 'USD' }] }))
@@ -88,4 +88,20 @@ test('a community_id in the input is ignored', async () => {
   const { ctx, calls } = makeCtx(() => json({ keyword: 'x', suggestions: [] }))
   await run(domainReadTools(ctx).suggest_domains, { keyword: 'x', community_id: 99 })
   assert.equal(calls[0].url.searchParams.get('community_id'), '42')
+})
+
+test('orders from other platforms are hidden', async () => {
+  const mixed = { orders: [...orders.orders, { community_id: 99, id: 8, domain: 'b.com', status: 'paid', last_error: 'secret' }] }
+  const { ctx } = makeCtx((c) => (c.url.pathname.endsWith('/custom-domains') ? json({ domains: [] }) : json(mixed)))
+  const tools = domainReadTools(ctx)
+  const list: any = await run(tools.list_my_domains, {})
+  assert.deepEqual(list.orders.map((o: any) => o.order_id), [7])
+  assert.deepEqual(await run(tools.get_domain_order, { order_id: 8 }), { error: 'Order not found.' })
+})
+
+test('an empty 2xx body becomes an error, not a crash', async () => {
+  const { ctx } = makeCtx(() => new Response('', { status: 200 }))
+  const tools = domainReadTools(ctx)
+  assert.deepEqual(await run(tools.check_domain_eligibility, {}), { error: 'Serey could not do that right now.' })
+  assert.deepEqual(await run(tools.get_domain_order, { order_id: 1 }), { error: 'Serey could not do that right now.' })
 })

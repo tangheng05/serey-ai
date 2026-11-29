@@ -45,3 +45,16 @@ test('falls back to a plain message for non-JSON errors and timeouts', async () 
   const r = await callSereyApi(b.ctx, 'GET', '/x')
   assert.equal(r.ok, false)
 })
+
+test('a 2xx without a JSON object body is an error', async () => {
+  for (const body of ['', 'null', '"x"', '<html>']) {
+    const { ctx } = makeCtx(() => new Response(body, { status: 200 }))
+    assert.deepEqual(await callSereyApi(ctx, 'GET', '/x'), { ok: false, status: 200, message: 'Serey could not do that right now.' })
+  }
+})
+
+test('a bad base url does not throw', async () => {
+  const { ctx } = makeCtx(() => json({}))
+  ctx.config = { ...ctx.config, sereyApiUrl: 'not a url' }
+  assert.equal((await callSereyApi(ctx, 'GET', '/x')).ok, false)
+})
