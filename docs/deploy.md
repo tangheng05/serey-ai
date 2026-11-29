@@ -4,6 +4,8 @@
 
 Install Docker Engine with the Compose plugin on the server, then clone this repo.
 
+The db service uses the `pgvector/pgvector:0.8.7-pg18-trixie` image (Postgres 18 with pgvector). An existing Postgres 16 volume can't be reused; there is no prod data yet, so create the volume fresh.
+
 ## `.env`
 
 `cp .env.example .env` and fill in:
