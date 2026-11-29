@@ -8,7 +8,6 @@ test('GET /health returns ok', async () => {
   const config = loadConfig({
     SERVICE_KEY: 'svc',
     XAI_API_KEY: 'xai',
-    XAI_COLLECTION_ID: 'col',
     SEREY_API_URL: 'http://localhost:3000',
     DATABASE_URL: 'postgres://u:p@localhost:5432/db',
     TOOL_APPROVAL_SECRET: 'x'.repeat(32),
@@ -23,7 +22,6 @@ test('unhandled errors return 500 internal and log one line without the message'
   const config = loadConfig({
     SERVICE_KEY: 'svc',
     XAI_API_KEY: 'xai',
-    XAI_COLLECTION_ID: 'col',
     SEREY_API_URL: 'http://localhost:3000',
     DATABASE_URL: 'postgres://u:p@localhost:5432/db',
     TOOL_APPROVAL_SECRET: 'x'.repeat(32),

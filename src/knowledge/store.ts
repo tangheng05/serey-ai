@@ -24,6 +24,7 @@ export async function listChunkHashes(db: Db): Promise<{ id: string; hash: strin
 
 export async function applyChunkChanges(db: Db, upserts: StoredChunk[], removeIds: string[]): Promise<void> {
   await db.begin(async (tx) => {
+    if (removeIds.length > 0) await tx`delete from knowledge_chunks where id = any(${removeIds})`
     for (const c of upserts) {
       await tx`
         insert into knowledge_chunks (id, pack, lang, source, title, heading, body, hash, model, embedding)
@@ -33,6 +34,5 @@ export async function applyChunkChanges(db: Db, upserts: StoredChunk[], removeId
           heading = excluded.heading, body = excluded.body, hash = excluded.hash, model = excluded.model,
           embedding = excluded.embedding, updated_at = now()`
     }
-    if (removeIds.length > 0) await tx`delete from knowledge_chunks where id in ${tx(removeIds)}`
   })
 }

@@ -10,7 +10,6 @@ import type { Db } from '../src/db/client.ts'
 
 const config = {
   xaiApiKey: 'key',
-  xaiCollectionId: 'collection_1',
   toolApprovalSecret: 'x'.repeat(32),
   defaultModel: 'grok-4.7',
   defaultReasoningEffort: 'low',
@@ -97,10 +96,9 @@ test('instructions: core rules, guide, then a single context line', () => {
 })
 
 test('agent searches then answers, and sends cache key and effort', async () => {
-  const { agent, model, urls } = setup()
+  const { agent, model } = setup()
   const result = await agent.generate({ prompt: 'How do I connect my domain?' })
   assert.equal(result.text, 'Go to settings.')
-  assert.equal(urls.length, 1)
   assert.equal(model.doGenerateCalls.length, 2)
   for (const call of model.doGenerateCalls) {
     assert.deepEqual(call.providerOptions?.xai, { promptCacheKey: 'conv-1', reasoningEffort: 'low' })

@@ -5,7 +5,6 @@ import { loadConfig } from '../src/config.ts'
 const full = {
   SERVICE_KEY: 'svc',
   XAI_API_KEY: 'xai',
-  XAI_COLLECTION_ID: 'col',
   SEREY_API_URL: 'http://localhost:3000',
   DATABASE_URL: 'postgres://u:p@localhost:5432/db',
   TOOL_APPROVAL_SECRET: 'x'.repeat(32),

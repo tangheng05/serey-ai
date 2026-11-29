@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chunkMarkdown } from '../src/knowledge/chunk.ts'
+import { chunkHash, chunkHeading, chunkMarkdown, contextualText } from '../src/knowledge/chunk.ts'
 
 const meta = { pack: 'support', lang: 'en', source: 'help/a', title: 'A' } as const
 
@@ -37,4 +37,19 @@ test('is deterministic', () => {
   const a = chunkMarkdown(md, meta)
   const b = chunkMarkdown(md, meta)
   assert.deepEqual(a.map((d) => [d.name, d.fields.hash]), b.map((d) => [d.name, d.fields.hash]))
+})
+
+test('contextual text prefixes title and first heading', () => {
+  assert.equal(contextualText('A', '## One\n\nbody'), 'A › One\n\n## One\n\nbody')
+  assert.equal(contextualText('A', 'plain body'), 'A\n\nplain body')
+  assert.equal(chunkHeading('# A\n\nintro\n\n## One\n\nx'), 'One')
+})
+
+test('hash covers the model, fields and text', () => {
+  const fields = { pack: 'support', lang: 'en', source: 'help/a', title: 'A' } as const
+  const base = chunkHash('m1', fields, 'text')
+  assert.notEqual(base, chunkHash('m2', fields, 'text'))
+  assert.notEqual(base, chunkHash('m1', { ...fields, title: 'B' }, 'text'))
+  assert.notEqual(base, chunkHash('m1', fields, 'other'))
+  assert.equal(base, chunkHash('m1', fields, 'text'))
 })

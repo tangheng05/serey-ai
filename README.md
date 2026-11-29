@@ -41,8 +41,8 @@ Every variable is listed in [.env.example](.env.example) with a placeholder and 
 | `npm test` | Unit and route tests |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run db:migrate` | Apply database migrations |
-| `npm run knowledge:create-collection` | Create the xAI knowledge collection |
-| `npm run knowledge:sync` | Sync Help Center content into the collection |
+| `npm run knowledge:export` | Write the Help Center guides to `knowledge/help/` (needs `FE_REPO_PATH`) |
+| `npm run knowledge:sync` | Embed `knowledge/` and pack knowledge into Postgres (needs `DATABASE_URL`) |
 | `npm run eval` | Run the promptfoo support evals |
 
 ## Tests
@@ -51,4 +51,4 @@ Every variable is listed in [.env.example](.env.example) with a placeholder and 
 
 ## Evals
 
-`npm run eval` runs 20 support questions in `evals/support.yaml` through the real support agent. It needs a real `XAI_API_KEY` and `XAI_COLLECTION_ID` in `.env`, and calls xAI. Each case has a keyword check and an `llm-rubric`; the rubric grader is promptfoo's `xai:grok-4.7` provider, which reads `XAI_API_KEY`. Use `npx promptfoo view` to browse results.
+`npm run eval` runs 20 support questions in `evals/support.yaml` through the real support agent. It needs a real `XAI_API_KEY` in `.env`, and calls xAI. Each case has a keyword check and an `llm-rubric`; the rubric grader is promptfoo's `xai:grok-4.7` provider, which reads `XAI_API_KEY`. Use `npx promptfoo view` to browse results.

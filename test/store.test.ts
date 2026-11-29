@@ -49,8 +49,11 @@ test('stores the embedding and fills tsv', { skip }, async () => {
 })
 
 test('a failure rolls back upserts and removals', { skip }, async () => {
-  await applyChunkChanges(db, [chunk('a', 'h1')], [])
-  const bad = { ...chunk('b', 'h2', 2), model: null as unknown as string }
-  await assert.rejects(applyChunkChanges(db, [chunk('a', 'changed', 3), bad], ['a']))
-  assert.deepEqual(await listChunkHashes(db), [{ id: 'a', hash: 'h1' }])
+  await applyChunkChanges(db, [chunk('a', 'h1'), chunk('x', 'hx', 2)], [])
+  const bad = { ...chunk('b', 'h2', 3), model: null as unknown as string }
+  await assert.rejects(applyChunkChanges(db, [chunk('a', 'changed', 4), bad], ['x']))
+  assert.deepEqual(sorted(await listChunkHashes(db)), [
+    { id: 'a', hash: 'h1' },
+    { id: 'x', hash: 'hx' },
+  ])
 })

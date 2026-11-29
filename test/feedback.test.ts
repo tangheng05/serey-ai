@@ -19,7 +19,6 @@ after(() => (url ? db.end() : undefined))
 const config = loadConfig({
   SERVICE_KEY: 'svc',
   XAI_API_KEY: 'xai',
-  XAI_COLLECTION_ID: 'col',
   SEREY_API_URL: 'http://serey.test',
   DATABASE_URL: 'postgres://u:p@localhost:5432/db',
   TOOL_APPROVAL_SECRET: 'x'.repeat(32),

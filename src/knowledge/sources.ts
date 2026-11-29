@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Lang } from '../packs/types.ts'
@@ -33,12 +33,39 @@ function langOf(file: string): { lang: Lang; base: string } {
   return m ? { lang: m[2] as Lang, base: m[1]! } : { lang: 'en', base: file.replace(/\.md$/, '') }
 }
 
-async function helpCenterDocs(feRepoPath: string): Promise<KnowledgeDoc[]> {
+async function loadGuides(feRepoPath: string): Promise<Guide[]> {
   const file = join(feRepoPath, 'src/content/help/guides.mjs')
-  const { GUIDES } = (await import(pathToFileURL(file).href)) as { GUIDES: Guide[] }
-  return GUIDES.flatMap((g) =>
-    chunkMarkdown(guideToMarkdown(g), { pack: 'support', lang: 'en', source: `help/${g.slug}`, title: g.title }),
-  )
+  return ((await import(pathToFileURL(file).href)) as { GUIDES: Guide[] }).GUIDES
+}
+
+export async function exportHelpCenter(feRepoPath: string, knowledgeDir: string): Promise<number> {
+  const guides = await loadGuides(feRepoPath)
+  const dir = join(knowledgeDir, 'help')
+  await rm(dir, { recursive: true, force: true })
+  await mkdir(dir, { recursive: true })
+  for (const g of guides) await writeFile(join(dir, `${g.slug}.md`), `${guideToMarkdown(g)}\n`)
+  return guides.length
+}
+
+async function markdownFiles(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+  const files: string[] = []
+  for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    if (e.isDirectory()) files.push(...(await markdownFiles(join(dir, e.name))).map((f) => `${e.name}/${f}`))
+    else if (e.name.endsWith('.md')) files.push(e.name)
+  }
+  return files
+}
+
+async function knowledgeDocs(knowledgeDir: string): Promise<KnowledgeDoc[]> {
+  const docs: KnowledgeDoc[] = []
+  for (const file of await markdownFiles(knowledgeDir)) {
+    const markdown = await readFile(join(knowledgeDir, file), 'utf8')
+    const source = file.replace(/\.md$/, '')
+    const title = markdown.match(/^# (.+)$/m)?.[1] ?? source
+    docs.push(...chunkMarkdown(markdown, { pack: 'support', lang: 'en', source, title }))
+  }
+  return docs
 }
 
 async function packDocs(packsDir: string): Promise<KnowledgeDoc[]> {
@@ -57,6 +84,6 @@ async function packDocs(packsDir: string): Promise<KnowledgeDoc[]> {
   return docs
 }
 
-export async function loadSources(opts: { feRepoPath: string; packsDir: string }): Promise<KnowledgeDoc[]> {
-  return [...(await helpCenterDocs(opts.feRepoPath)), ...(await packDocs(opts.packsDir))]
+export async function loadSources(opts: { knowledgeDir: string; packsDir: string }): Promise<KnowledgeDoc[]> {
+  return [...(await knowledgeDocs(opts.knowledgeDir)), ...(await packDocs(opts.packsDir))]
 }

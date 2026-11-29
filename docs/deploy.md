@@ -14,7 +14,6 @@ The db service uses the `pgvector/pgvector:0.8.7-pg18-trixie` image (Postgres 18
 | --- | --- |
 | `SERVICE_KEY` | Random secret, shared with the fe-serey-web proxy |
 | `XAI_API_KEY` | Company xAI account, a separate key just for this service |
-| `XAI_COLLECTION_ID` | Printed by `npm run knowledge:create-collection` (first-time steps) |
 | `SEREY_API_URL` | Base URL of serey-api reachable from the server |
 | `SEREY_API_TOKEN_HEADER` | Confirm with serey-api's `API_TOKEN_KEY` |
 | `SEREY_INTERNAL_PROXY_SECRET` | serey-api's internal proxy secret, if it requires one |
@@ -22,14 +21,11 @@ The db service uses the `pgvector/pgvector:0.8.7-pg18-trixie` image (Postgres 18
 | `POSTGRES_PASSWORD` | Strong random password; compose uses it for the database and the app's `DATABASE_URL` |
 | `DEFAULT_MODEL`, `DEFAULT_REASONING_EFFORT` | Defaults are fine |
 
-`DATABASE_URL` is overridden to the compose `db` service. Postgres is published on `127.0.0.1` only. The script-only variables (`XAI_MANAGEMENT_KEY`, `FE_REPO_PATH`) never go on this server.
+`DATABASE_URL` is overridden to the compose `db` service. Postgres is published on `127.0.0.1` only. The script-only variables (`FE_REPO_PATH`) never go on this server.
 
 ## First time
 
-Run these on a machine that has the fe-serey-web repo and the xAI management key, not on the chat server:
-
-1. `npm run knowledge:create-collection`, then put the printed id in the server's `.env` as `XAI_COLLECTION_ID`.
-2. `npm run knowledge:sync` (needs `XAI_MANAGEMENT_KEY` and `FE_REPO_PATH`).
+The knowledge base is committed in `knowledge/`. Refresh it from fe-serey-web with `FE_REPO_PATH=... npm run knowledge:export`, commit, then run `npm run knowledge:sync` against the server's database (needs only `DATABASE_URL`).
 
 On the server:
 
@@ -62,7 +58,7 @@ docker compose run --rm app node scripts/migrate.ts
 docker compose up -d
 ```
 
-Re-run `npm run knowledge:sync` from the sync machine when the Help Center content changes.
+Re-run `knowledge:export` and `knowledge:sync` when the Help Center content changes.
 
 ## Rollback
 

@@ -69,11 +69,26 @@ function splitLarge(section: string): string[] {
   return pieces
 }
 
+export function chunkHash(model: string, meta: Meta, markdown: string): string {
+  return createHash('sha256')
+    .update(`${model}\n${meta.pack}${meta.lang}${meta.source}${meta.title}\n${markdown}`)
+    .digest('hex')
+}
+
+export function chunkHeading(markdown: string): string {
+  return markdown.match(/^##+ (.+)$/m)?.[1] ?? ''
+}
+
+export function contextualText(title: string, markdown: string): string {
+  const heading = chunkHeading(markdown)
+  return `${heading ? `${title} › ${heading}` : title}\n\n${markdown}`
+}
+
 export function chunkMarkdown(markdown: string, meta: Meta): KnowledgeDoc[] {
   const chunks = mergeSections(splitSections(markdown)).flatMap(splitLarge)
   return chunks.map((chunk, n) => ({
     name: `${meta.source}#${n}`,
     markdown: chunk,
-    fields: { ...meta, hash: createHash('sha256').update(chunk).digest('hex') },
+    fields: { ...meta, hash: chunkHash('', meta, chunk) },
   }))
 }

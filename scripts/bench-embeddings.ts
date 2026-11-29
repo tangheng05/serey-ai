@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createEmbedder } from '../src/knowledge/embedder.ts'
 import { dedupe, percentile, recallAtK, reciprocalRank } from '../src/knowledge/retrieval-metrics.ts'
+import { contextualText } from '../src/knowledge/chunk.ts'
 import { loadSources } from '../src/knowledge/sources.ts'
 
 type Item = { id: string; lang: 'en' | 'kh' | 'nl'; query: string; expected: string[] }
@@ -62,11 +63,6 @@ function dot(a: Float32Array, b: Float32Array): number {
   return s
 }
 
-function contextual(title: string, markdown: string): string {
-  const heading = markdown.match(/^##+ (.+)$/)?.[1]
-  return `${heading ? `${title} › ${heading}` : title}\n\n${markdown}`
-}
-
 async function loadReranker() {
   const { AutoTokenizer, AutoModelForSequenceClassification, env } = await import('@huggingface/transformers')
   env.cacheDir = cacheDir
@@ -84,11 +80,9 @@ async function runChild(model: string, dtype: string, rerank: boolean): Promise<
   const sample = () => (peak = Math.max(peak, process.memoryUsage().rss))
   const timer = setInterval(sample, 20)
 
-  const feRepoPath = process.env.FE_REPO_PATH
-  if (!feRepoPath) throw new Error('FE_REPO_PATH is required')
-  const chunks = await loadSources({ feRepoPath, packsDir: resolve(root, 'src/packs') })
+  const chunks = await loadSources({ knowledgeDir: resolve(root, 'knowledge'), packsDir: resolve(root, 'src/packs') })
   const items = JSON.parse(await readFile(resolve(root, 'evals/retrieval.json'), 'utf8')) as Item[]
-  const texts = chunks.map((c) => contextual(c.fields.title, c.markdown))
+  const texts = chunks.map((c) => contextualText(c.fields.title, c.markdown))
 
   const embedder = createEmbedder({ model, dtype, cacheDir })
   await embedder.warm()

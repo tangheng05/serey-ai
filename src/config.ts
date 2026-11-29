@@ -6,7 +6,6 @@ const schema = z.object({
   PORT: z.preprocess(optional, z.coerce.number().int().positive().default(8080)),
   SERVICE_KEY: z.string().min(1),
   XAI_API_KEY: z.string().min(1),
-  XAI_COLLECTION_ID: z.string().min(1),
   SEREY_API_URL: z.string().min(1),
   SEREY_API_TOKEN_HEADER: z.preprocess(optional, z.string().default('authorization')),
   SEREY_INTERNAL_PROXY_SECRET: z.preprocess(optional, z.string().optional()),
@@ -22,7 +21,6 @@ export type Config = {
   port: number
   serviceKey: string
   xaiApiKey: string
-  xaiCollectionId: string
   sereyApiUrl: string
   sereyApiTokenHeader: string
   sereyInternalProxySecret?: string
@@ -43,7 +41,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     port: e.PORT,
     serviceKey: e.SERVICE_KEY,
     xaiApiKey: e.XAI_API_KEY,
-    xaiCollectionId: e.XAI_COLLECTION_ID,
     sereyApiUrl: e.SEREY_API_URL,
     sereyApiTokenHeader: e.SEREY_API_TOKEN_HEADER,
     sereyInternalProxySecret: e.SEREY_INTERNAL_PROXY_SECRET,
