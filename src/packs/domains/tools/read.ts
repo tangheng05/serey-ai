@@ -2,6 +2,8 @@ import { tool } from 'ai'
 import { z } from 'zod'
 import type { ToolContext } from '../../types.ts'
 import { callSereyApi } from '../../../serey-api/client.ts'
+import * as dns from 'node:dns/promises'
+import { diagnoseDomain, type DiagnoseDeps } from '../diagnose.ts'
 
 const NO_COMMUNITY = { error: 'Open the dashboard for one of your platforms first.' }
 
@@ -14,7 +16,7 @@ async function fetchOrders(ctx: ToolContext, communityId: number) {
   return { ok: true as const, data: { orders } }
 }
 
-export function domainReadTools(ctx: ToolContext) {
+export function domainReadTools(ctx: ToolContext, deps: DiagnoseDeps = { resolver: dns }) {
   const communityId = ctx.communityId
   const scoped = <I, O>(run: (id: number, input: I) => Promise<O>) =>
     async (input: I) => (communityId === undefined ? NO_COMMUNITY : run(communityId, input))
@@ -88,6 +90,18 @@ export function domainReadTools(ctx: ToolContext) {
             payment_method: o.payment_method,
           })),
         }
+      }),
+    }),
+    diagnose_custom_domain: tool({
+      description: "Check a connected custom domain's DNS live and say which records are missing or wrong, with the exact fix.",
+      inputSchema: z.object({ domain: z.string() }),
+      execute: scoped(async (id, { domain }: { domain: string }) => {
+        const r = await callSereyApi<any>(ctx, 'GET', '/community/custom-domains', { query: { community_id: id } })
+        if (!r.ok) return { error: r.message }
+        const wanted = domain.trim().toLowerCase().replace(/\.$/, '')
+        const d = (r.data.domains ?? []).find((x: any) => String(x.domain).toLowerCase() === wanted)
+        if (!d) return { error: 'That domain is not connected to this platform.' }
+        return diagnoseDomain(deps, d)
       }),
     }),
     get_domain_order: tool({
