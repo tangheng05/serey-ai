@@ -20,6 +20,7 @@ const chatRequest = z
     message: userMessage.optional(),
     approvals: z.array(approvalResponse).min(1).max(20).optional(),
     page: z.string().max(300).regex(/^\/[\w\-./]*$/),
+    section: z.string().regex(/^[A-Z_]{1,64}$/).optional(),
     communityId: z.number().int().positive().optional(),
     lang: z.enum(['en', 'kh', 'nl']),
   })

@@ -10,6 +10,7 @@ export type ToolContext = {
   identity: Identity
   lang: Lang
   page: string
+  section?: string
   communityId?: number
   config: Config
   fetch: typeof fetch
@@ -21,6 +22,8 @@ export type ToolContext = {
 export type Pack = {
   id: string
   pages: string[]
+  // Also matches when the request's section is listed, ahead of any page match.
+  sections?: string[]
   access: 'anyone' | 'user' | 'owner'
   greeting: Record<Lang, string>
   chips: { label: Record<Lang, string>; query: Record<Lang, string> }[]

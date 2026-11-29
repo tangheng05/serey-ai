@@ -15,6 +15,7 @@ function matchLength(page: string, prefix: string): number {
 
 export function pickPack(
   page: string,
+  section: string | undefined,
   identity: Identity,
   communityId: number | undefined,
   packs: Pack[],
@@ -23,6 +24,11 @@ export function pickPack(
   let bestLength = -1
   for (const pack of packs) {
     if (!canAccess(pack, identity, communityId)) continue
+    if (section !== undefined && pack.sections?.includes(section)) {
+      best = pack
+      bestLength = Infinity
+      continue
+    }
     for (const prefix of pack.pages) {
       const length = matchLength(page, prefix)
       if (length > bestLength) {

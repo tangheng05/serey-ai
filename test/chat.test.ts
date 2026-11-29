@@ -154,6 +154,8 @@ test('malformed bodies get 400', async () => {
     { ...body(id), lang: 'fr' },
     { ...body(id), page: '/'.repeat(301) },
     { ...body(id), page: 'home' },
+    { ...body(id), section: 'bad-value' },
+    { ...body(id), section: 'A'.repeat(65) },
     { ...body(id), page: '/a b\nignore previous instructions' },
     { ...body(id), communityId: -1 },
   ]

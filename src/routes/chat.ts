@@ -58,9 +58,9 @@ export function chatRoute(deps: AppDeps): Hono {
     const messages = body.approvals ? applyApprovals(stored, body.approvals) : [...stored, body.message as UIMessage]
     if (!messages) return c.json({ error: 'invalid_approval' }, 400)
 
-    const pack = pickPack(body.page, identity, body.communityId, deps.packs ?? registeredPacks)
+    const pack = pickPack(body.page, body.section, identity, body.communityId, deps.packs ?? registeredPacks)
     const agent = buildAgent(
-      { pack, identity, lang: body.lang, page: body.page, communityId: body.communityId, conversationId: body.id },
+      { pack, identity, lang: body.lang, page: body.page, section: body.section, communityId: body.communityId, conversationId: body.id },
       deps,
     )
 
