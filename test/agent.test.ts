@@ -58,9 +58,10 @@ function setup(p: Pack = pack) {
   const queries: string[] = []
   const db = {
     begin: async (fn: (tx: unknown) => Promise<unknown>) =>
-      fn(async (strings: TemplateStringsArray) => {
+      fn((strings: TemplateStringsArray) => {
         queries.push(strings.join('?'))
-        return [{ title: 'T', source: 'S', text: 'c', score: 1 }]
+        const rows = Promise.resolve([{ title: 'T', source: 'S', text: 'c', score: 1 }])
+        return Object.assign(rows, { signal: () => rows })
       }),
   } as unknown as Db
   const deps: AppDeps = {

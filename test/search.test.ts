@@ -65,6 +65,14 @@ function testEmbedder(paraphrases: Record<string, Float32Array> = {}): Embedder 
   return e
 }
 
+// Stands in for a postgres.js tx: queries are awaitable and accept .signal().
+function fakeTx(rows: unknown[], seen: string[] = []) {
+  return (strings: TemplateStringsArray) => {
+    seen.push(strings.join('?'))
+    return Object.assign(Promise.resolve(rows), { signal: function (this: unknown) { return this } })
+  }
+}
+
 const run = (query: string, embedder: Embedder, extra: { lang?: 'en' | 'kh' | 'nl'; pack?: string; limit?: number } = {}) =>
   searchKnowledge({ query, lang: extra.lang ?? 'en', pack: extra.pack, limit: extra.limit }, { db, embedder, cache: createSearchCache() })
 
@@ -149,7 +157,7 @@ test('cache hit skips embed and SQL; key is trimmed and lowercased', async () =>
   const fakeDb = {
     begin: async (fn: (tx: unknown) => Promise<unknown>) => {
       begins++
-      return fn(async () => [{ title: 'T', source: 'S', text: 'x', score: 0.1 }])
+      return fn(fakeTx([{ title: 'T', source: 'S', text: 'x', score: 0.1 }]))
     },
   } as unknown as Db
   const embedder = testEmbedder()
@@ -176,9 +184,54 @@ test('slow embed plus hanging SQL returns [] within 2.5s and logs a timeout', as
   assert.deepEqual(JSON.parse(log.warn.mock.calls[0]!.arguments[0] as string), { evt: 'search_timeout' })
   assert.equal(JSON.parse(log.log.mock.calls[0]!.arguments[0] as string).hits, 0)
 
-  const okDb = { begin: async (fn: (tx: unknown) => Promise<unknown>) => fn(async () => []) } as unknown as Db
+  const okDb = { begin: async (fn: (tx: unknown) => Promise<unknown>) => fn(fakeTx([])) } as unknown as Db
   await searchKnowledge({ query: 'secret', lang: 'en' }, { db: okDb, embedder, cache })
   assert.equal(embedder.calls, 2, 'timeouts are not cached')
+})
+
+test('a search still queued for a connection at the deadline sends no query', async () => {
+  const log = quiet()
+  const seen: string[] = []
+  let settled: Promise<unknown> | undefined
+  const queuedDb = {
+    begin: (fn: (tx: unknown) => Promise<unknown>) =>
+      (settled = new Promise((r) => setTimeout(r, 2100)).then(() => fn(fakeTx([], seen)))),
+  } as unknown as Db
+  const start = Date.now()
+  const hits = await searchKnowledge({ query: 'q', lang: 'en' }, { db: queuedDb, embedder: testEmbedder(), cache: createSearchCache() })
+  assert.deepEqual(hits, [])
+  assert.ok(Date.now() - start < 2100)
+  await assert.rejects(settled!, { name: 'AbortError' })
+  assert.deepEqual(seen, [])
+  assert.equal(log.error.mock.callCount(), 0)
+})
+
+test('a running search query is cancelled at the deadline', { skip }, async () => {
+  await applyChunkChanges(db, [chunk('help/dns', 'Configure nameservers', vec({ 1: 1 }))], [])
+  const holder = await db.reserve()
+  const running = () => db`
+    select count(*)::int as n from pg_stat_activity
+    where datname = current_database() and state = 'active' and query like '%with vec as%' and pid <> pg_backend_pid()`
+  try {
+    await holder`begin`
+    await holder`lock table knowledge_chunks in access exclusive mode`
+    const embedder = testEmbedder()
+    // Embed takes 1s, so statement_timeout alone would not end the query before ~3s.
+    const slow = { ...embedder, embedQuery: async (t: string) => (await new Promise((r) => setTimeout(r, 1000)), embedder.embedQuery(t)) }
+    const start = Date.now()
+    assert.deepEqual(await searchKnowledge({ query: 'nameservers', lang: 'en' }, { db, embedder: slow, cache: createSearchCache() }), [])
+    assert.ok(Date.now() - start < 2500)
+    let n = 1
+    for (let i = 0; i < 20 && n > 0; i++) {
+      await new Promise((r) => setTimeout(r, 25))
+      n = (await running())[0]!.n
+    }
+    assert.equal(n, 0)
+    assert.ok(Date.now() - start < 2800, 'cancelled before statement_timeout')
+  } finally {
+    await holder`rollback`
+    holder.release()
+  }
 })
 
 test('errors return [] with search_failed and are not cached', async () => {
@@ -195,7 +248,7 @@ test('errors return [] with search_failed and are not cached', async () => {
 })
 
 test('tool describes the query and maps hits without score', async () => {
-  const fakeDb = { begin: async (fn: (tx: unknown) => Promise<unknown>) => fn(async () => [{ title: 'T', source: 'S', text: 'x', score: 1 }]) } as unknown as Db
+  const fakeDb = { begin: async (fn: (tx: unknown) => Promise<unknown>) => fn(fakeTx([{ title: 'T', source: 'S', text: 'x', score: 1 }])) } as unknown as Db
   const ctx = { db: fakeDb, embedder: testEmbedder(), lang: 'en', page: '/', identity: {} } as unknown as ToolContext
   const t = searchKnowledgeTool(ctx)
   const schema = (t.inputSchema as any).shape.query

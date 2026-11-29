@@ -41,8 +41,10 @@ export function createSearchCache(opts: { now?: () => number } = {}): SearchCach
 
 const defaultCache = createSearchCache()
 
-async function hybrid(db: Db, q: Query, embedding: Float32Array, limit: number): Promise<Hit[]> {
+async function hybrid(db: Db, q: Query, embedding: Float32Array, limit: number, signal: AbortSignal): Promise<Hit[]> {
   return db.begin(async (tx) => {
+    // The deadline may pass while this waits for a pool connection.
+    signal.throwIfAborted()
     await tx`set local hnsw.ef_search = 100`
     await tx`set local hnsw.iterative_scan = relaxed_order`
     await tx`set local statement_timeout = '2s'`
@@ -80,7 +82,7 @@ async function hybrid(db: Db, q: Query, embedding: Float32Array, limit: number):
       from fused f
       join knowledge_chunks c using (id)
       order by score desc, c.id
-      limit ${limit}`
+      limit ${limit}`.signal(signal)
     return rows.map((r) => ({ title: r.title, source: r.source, text: r.text, score: r.score }))
   })
 }
@@ -99,11 +101,11 @@ export async function searchKnowledge(q: Query, deps: Deps): Promise<Hit[]> {
     return cached
   }
 
-  let timedOut = false
+  const abort = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   const deadline = new Promise<undefined>((resolve) => {
     timer = setTimeout(() => {
-      timedOut = true
+      abort.abort()
       resolve(undefined)
     }, TIMEOUT_MS)
   })
@@ -111,9 +113,9 @@ export async function searchKnowledge(q: Query, deps: Deps): Promise<Hit[]> {
     let started = Date.now()
     const embedding = await deps.embedder.embedQuery(q.query)
     msEmbed = Date.now() - started
-    if (timedOut) return []
+    if (abort.signal.aborted) return []
     started = Date.now()
-    const hits = await hybrid(deps.db, q, embedding, limit)
+    const hits = await hybrid(deps.db, q, embedding, limit, abort.signal)
     msSearch = Date.now() - started
     return hits
   }
