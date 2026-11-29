@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Pack } from '../types.ts'
+import { discoveryTools } from '../discovery/tools.ts'
 
 export const support: Pack = {
   id: 'support',
@@ -24,5 +25,6 @@ export const support: Pack = {
       query: { en: 'How can I earn money on Serey?', kh: 'តើខ្ញុំអាចរកប្រាក់នៅលើ Serey យ៉ាងដូចម្តេច?', nl: 'Hoe kan ik geld verdienen op Serey?' },
     },
   ],
-  guide: readFileSync(new URL('./guide.md', import.meta.url), 'utf8'),
+  guide: readFileSync(new URL('./guide.md', import.meta.url), 'utf8') + readFileSync(new URL('../discovery/guide.md', import.meta.url), 'utf8'),
+  tools: (ctx) => discoveryTools(ctx),
 }
