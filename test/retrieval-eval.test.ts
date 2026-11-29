@@ -2,7 +2,8 @@ import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import postgres from 'postgres'
 import { migrate } from '../src/db/migrate.ts'
-import { embedderFromEnv, formatReport, runRetrievalEval } from '../scripts/eval-retrieval.ts'
+import { embedderFromEnv } from '../src/knowledge/embedder.ts'
+import { formatReport, runRetrievalEval } from '../scripts/eval-retrieval.ts'
 
 const url = process.env.TEST_DATABASE_URL
 const skip = !url ? 'TEST_DATABASE_URL not set (docker compose up -d db)' : process.env.EMBED_TEST !== '1' ? 'EMBED_TEST=1 not set' : false

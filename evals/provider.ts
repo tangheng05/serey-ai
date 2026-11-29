@@ -4,21 +4,15 @@ import { buildAgent } from '../src/agent/build-agent.ts'
 import { loadConfig } from '../src/config.ts'
 import { support } from '../src/packs/support/pack.ts'
 import type { Lang } from '../src/packs/types.ts'
-import { resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { createDb } from '../src/db/client.ts'
-import { createEmbedder } from '../src/knowledge/embedder.ts'
+import { embedderFromEnv } from '../src/knowledge/embedder.ts'
 
 const shared = (() => {
   const url = process.env.DATABASE_URL
   if (!url) throw new Error('DATABASE_URL is required for evals')
   return {
     db: createDb(url),
-    embedder: createEmbedder({
-      model: process.env.EMBED_MODEL || 'Xenova/bge-m3',
-      dtype: process.env.EMBED_DTYPE || 'q8',
-      cacheDir: resolve(fileURLToPath(new URL('..', import.meta.url)), process.env.MODEL_CACHE_DIR || '.cache/models'),
-    }),
+    embedder: embedderFromEnv(),
   }
 })()
 

@@ -15,6 +15,7 @@ type SearchCache = {
 
 type Deps = { db: Db; embedder: Embedder; cache?: SearchCache }
 
+const MAX_QUERY_CHARS = 500
 const TIMEOUT_MS = 2000
 const TTL_MS = 5 * 60_000
 const MAX_ENTRIES = 500
@@ -41,7 +42,7 @@ export function createSearchCache(opts: { now?: () => number } = {}): SearchCach
 
 const defaultCache = createSearchCache()
 
-async function hybrid(db: Db, q: Query, embedding: Float32Array, limit: number, signal: AbortSignal): Promise<Hit[]> {
+async function hybrid(db: Db, model: string, q: Query, embedding: Float32Array, limit: number, signal: AbortSignal): Promise<Hit[]> {
   return db.begin(async (tx) => {
     // The deadline may pass while this waits for a pool connection.
     signal.throwIfAborted()
@@ -50,25 +51,25 @@ async function hybrid(db: Db, q: Query, embedding: Float32Array, limit: number, 
     await tx`set local statement_timeout = '2s'`
     const qvec = toHalfvec(embedding)
     const tsq = tx`(websearch_to_tsquery('simple', ${q.query}) || websearch_to_tsquery('english', ${q.query}))`
-    const inPack = q.pack ? tx`pack = ${q.pack}` : tx`true`
+    const scope = q.pack ? tx`model = ${model} and pack = ${q.pack}` : tx`model = ${model}`
     const rows = await tx`
       with vec as (
-        select id, row_number() over (order by dist) as rank
+        select id, row_number() over (order by dist, id) as rank
         from (
           select id, embedding <=> ${qvec}::halfvec as dist
           from knowledge_chunks
-          where ${inPack}
-          order by embedding <=> ${qvec}::halfvec
+          where ${scope}
+          order by embedding <=> ${qvec}::halfvec, id
           limit 30
         ) v
       ),
       kw as (
-        select id, row_number() over (order by score desc) as rank
+        select id, row_number() over (order by score desc, id) as rank
         from (
           select id, ts_rank_cd(tsv, ${tsq}) as score
           from knowledge_chunks
-          where ${inPack} and tsv @@ ${tsq}
-          order by score desc
+          where ${scope} and tsv @@ ${tsq}
+          order by score desc, id
           limit 30
         ) k
       ),
@@ -87,7 +88,8 @@ async function hybrid(db: Db, q: Query, embedding: Float32Array, limit: number, 
   })
 }
 
-export async function searchKnowledge(q: Query, deps: Deps): Promise<Hit[]> {
+export async function searchKnowledge(input: Query, deps: Deps): Promise<Hit[]> {
+  const q = { ...input, query: input.query.trim().slice(0, MAX_QUERY_CHARS) }
   const cache = deps.cache ?? defaultCache
   const limit = q.limit ?? 6
   const key = JSON.stringify({ query: q.query.trim().toLowerCase(), lang: q.lang, pack: q.pack, limit })
@@ -115,7 +117,7 @@ export async function searchKnowledge(q: Query, deps: Deps): Promise<Hit[]> {
     msEmbed = Date.now() - started
     if (abort.signal.aborted) return []
     started = Date.now()
-    const hits = await hybrid(deps.db, q, embedding, limit, abort.signal)
+    const hits = await hybrid(deps.db, deps.embedder.model, q, embedding, limit, abort.signal)
     msSearch = Date.now() - started
     return hits
   }

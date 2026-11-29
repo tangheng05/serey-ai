@@ -7,7 +7,7 @@ import type { Db } from '../src/db/client.ts'
 import { migrate } from '../src/db/migrate.ts'
 import { createEmbedder, createFakeEmbedder, type Embedder } from '../src/knowledge/embedder.ts'
 import { createSearchCache, searchKnowledge } from '../src/knowledge/search.ts'
-import { applyChunkChanges, type StoredChunk } from '../src/knowledge/store.ts'
+import { applyChunkChanges, checkKnowledge, type StoredChunk } from '../src/knowledge/store.ts'
 import { syncKnowledge } from '../src/knowledge/sync-db.ts'
 import { searchKnowledgeTool } from '../src/tools/search-knowledge.ts'
 import type { ToolContext } from '../src/packs/types.ts'
@@ -105,7 +105,7 @@ test('a chunk in both lists outranks single-list ones; score is the fused score'
   ], [])
   const hits = await run('nameservers', testEmbedder({ nameservers: vec({ 2: 0.9, 3: 0.3 }) }))
   assert.deepEqual(hits.map((h) => h.source), ['help/both', 'help/kw', 'help/vec'])
-  assert.ok(Math.abs(hits[0]!.score - (1 / 62 + 1 / 61 + 0.005)) < 1e-9 || Math.abs(hits[0]!.score - (2 / 61 + 0.005)) < 1e-9)
+  assert.ok(Math.abs(hits[0]!.score - (1 / 62 + 1 / 61 + 0.005)) < 1e-9)
 })
 
 test('same-language boost breaks a tie', { skip }, async () => {
@@ -304,4 +304,32 @@ test('real model: committed knowledge answers en, kh and nl queries', {
   } finally {
     await real.end()
   }
+})
+
+test('query is truncated to 500 chars before embedding', async () => {
+  const seen: string[] = []
+  const e = { ...testEmbedder(), async embedQuery(t: string) { seen.push(t); return new Float32Array(DIMS) } }
+  const fakeDb = { begin: async (fn: (tx: unknown) => Promise<unknown>) => fn(fakeTx([])) } as unknown as Db
+  await searchKnowledge({ query: `  ${'a'.repeat(900)}  `, lang: 'en' }, { db: fakeDb, embedder: e, cache: createSearchCache() })
+  assert.equal(seen[0]!.length, 500)
+})
+
+test('search ignores chunks from another model', { skip }, async () => {
+  await applyChunkChanges(db, [
+    chunk('help/old', 'nameservers', vec({ 1: 1 }), { model: 'other@x:q8' }),
+    chunk('help/new', 'nameservers', vec({ 2: 1 })),
+  ], [])
+  const hits = await run('nameservers', testEmbedder())
+  assert.deepEqual(hits.map((h) => h.source), ['help/new'])
+})
+
+test('checkKnowledge reports empty, mismatch and ok', { skip }, async () => {
+  const log = quiet()
+  assert.equal(await checkKnowledge(db, 'fake'), 'empty')
+  await applyChunkChanges(db, [chunk('help/a', 'x', vec({ 1: 1 }), { model: 'other' })], [])
+  assert.equal(await checkKnowledge(db, 'fake'), 'mismatch')
+  await db`update knowledge_chunks set model = 'fake'`
+  assert.equal(await checkKnowledge(db, 'fake'), 'ok')
+  const events = log.warn.mock.calls.map((c) => JSON.parse(c.arguments[0] as string).evt)
+  assert.deepEqual(events, ['knowledge_empty', 'knowledge_model_mismatch'])
 })

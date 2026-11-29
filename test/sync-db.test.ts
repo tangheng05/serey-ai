@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import postgres from 'postgres'
 import { migrate } from '../src/db/migrate.ts'
-import { createFakeEmbedder, type Embedder } from '../src/knowledge/embedder.ts'
+import { createEmbedder, createFakeEmbedder, type Embedder } from '../src/knowledge/embedder.ts'
 import { syncKnowledge } from '../src/knowledge/sync-db.ts'
 
 const url = process.env.TEST_DATABASE_URL
@@ -98,4 +98,14 @@ test('dry run reports but writes and embeds nothing', { skip }, async () => {
   assert.deepEqual(await syncKnowledge({ db, embedder, knowledgeDir, packsDir, dryRun: true }), { upload: 3, remove: 0 })
   assert.equal(embedder.embedded, 0)
   assert.equal((await db`select 1 from knowledge_chunks`).length, 0)
+})
+
+test('a no-op sync never loads the model', { skip }, async () => {
+  const { knowledgeDir, packsDir } = await fixture()
+  const seed = createEmbedder({ model: 'Xenova/bge-m3', load: async () => async (t: string[]) => t.map(() => new Float32Array(1024)) })
+  await syncKnowledge({ db, embedder: seed, knowledgeDir, packsDir })
+  let loads = 0
+  const spy = createEmbedder({ model: 'Xenova/bge-m3', load: async () => (loads++, async (t: string[]) => t.map(() => new Float32Array(1024))) })
+  assert.deepEqual(await syncKnowledge({ db, embedder: spy, knowledgeDir, packsDir }), { upload: 0, remove: 0 })
+  assert.equal(loads, 0)
 })

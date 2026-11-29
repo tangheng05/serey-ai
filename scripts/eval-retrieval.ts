@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createDb, type Db } from '../src/db/client.ts'
-import { createEmbedder, type Embedder } from '../src/knowledge/embedder.ts'
+import { embedderFromEnv, type Embedder } from '../src/knowledge/embedder.ts'
 import { dedupe, percentile, recallAtK, reciprocalRank } from '../src/knowledge/retrieval-metrics.ts'
 import { createSearchCache, searchKnowledge } from '../src/knowledge/search.ts'
 import { syncKnowledge } from '../src/knowledge/sync-db.ts'
@@ -14,14 +14,6 @@ export type RetrievalReport = { languages: LangResult[]; p50: number; p95: numbe
 
 const THRESHOLDS: Record<Lang, number> = { en: 0.9, kh: 0.8, nl: 0.8 }
 const root = fileURLToPath(new URL('..', import.meta.url))
-
-export function embedderFromEnv(env: NodeJS.ProcessEnv = process.env): Embedder {
-  return createEmbedder({
-    model: env.EMBED_MODEL || 'Xenova/bge-m3',
-    dtype: env.EMBED_DTYPE || 'q8',
-    cacheDir: resolve(root, env.MODEL_CACHE_DIR || '.cache/models'),
-  })
-}
 
 export async function runRetrievalEval(opts: { db: Db; embedder: Embedder }): Promise<RetrievalReport> {
   const { db, embedder } = opts

@@ -1,4 +1,8 @@
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
 export type Embedder = {
+  // Identity of the vectors: model@revision:dtype.
   model: string
   dims: number
   embedQuery(text: string): Promise<Float32Array>
@@ -21,7 +25,7 @@ const PROFILES: Record<string, Profile> = {
 }
 
 type EmbedFn = (texts: string[]) => Promise<Float32Array[]>
-type Loader = (opts: { model: string; dtype?: string; cacheDir?: string; pooling: Profile['pooling'] }) => Promise<EmbedFn>
+type Loader = (opts: { model: string; dtype?: string; revision?: string; cacheDir?: string; pooling: Profile['pooling'] }) => Promise<EmbedFn>
 
 const BATCH = 16
 const CACHE_MAX = 500
@@ -37,11 +41,14 @@ export function applyPrefix(model: string, kind: 'query' | 'doc', text: string):
   return profileOf(model)[kind] + text
 }
 
-const loadTransformers: Loader = async ({ model, dtype, cacheDir, pooling }) => {
+const loadTransformers: Loader = async ({ model, dtype, revision, cacheDir, pooling }) => {
   const { pipeline, env } = await import('@huggingface/transformers')
   if (cacheDir) env.cacheDir = cacheDir
   if (/^(1|true)$/i.test(process.env.HF_HUB_OFFLINE ?? '')) env.allowRemoteModels = false
-  const extractor = await pipeline('feature-extraction', model, dtype ? { dtype: dtype as 'q8' } : {})
+  const extractor = await pipeline('feature-extraction', model, {
+    ...(dtype ? { dtype: dtype as 'q8' } : {}),
+    ...(revision ? { revision } : {}),
+  })
   return async (texts) => {
     const out = await extractor(texts, { pooling, normalize: true })
     const [n, d] = out.dims as [number, number]
@@ -50,9 +57,12 @@ const loadTransformers: Loader = async ({ model, dtype, cacheDir, pooling }) => 
   }
 }
 
+export const DEFAULT_EMBED_REVISION = '4de13258303883538bd53b696b452bf8099f0858'
+
 export function createEmbedder(opts: {
   model: string
   dtype?: string
+  revision?: string
   cacheDir?: string
   now?: () => number
   load?: Loader
@@ -66,7 +76,7 @@ export function createEmbedder(opts: {
   const ready = () => (embed ??= load({ ...opts, pooling: profile.pooling }))
 
   const self: Embedder = {
-    model: opts.model,
+    model: `${opts.model}@${opts.revision ?? 'main'}:${opts.dtype ?? 'default'}`,
     dims: profile.dims,
     async warm() {
       const [vec] = await (await ready())([applyPrefix(opts.model, 'query', 'warmup')])
@@ -87,6 +97,7 @@ export function createEmbedder(opts: {
       return vec!
     },
     async embedDocs(texts) {
+      if (texts.length === 0) return []
       const run = await ready()
       const out: Float32Array[] = []
       for (let i = 0; i < texts.length; i += BATCH) {
@@ -97,6 +108,16 @@ export function createEmbedder(opts: {
     },
   }
   return self
+}
+
+export function embedderFromEnv(env: NodeJS.ProcessEnv = process.env): Embedder {
+  const root = fileURLToPath(new URL('../..', import.meta.url))
+  return createEmbedder({
+    model: env.EMBED_MODEL || 'Xenova/bge-m3',
+    dtype: env.EMBED_DTYPE || 'q8',
+    revision: env.EMBED_REVISION || DEFAULT_EMBED_REVISION,
+    cacheDir: resolve(root, env.MODEL_CACHE_DIR || '.cache/models'),
+  })
 }
 
 function hashVector(text: string, dims: number): Float32Array {

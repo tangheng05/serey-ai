@@ -36,3 +36,16 @@ export async function applyChunkChanges(db: Db, upserts: StoredChunk[], removeId
     }
   })
 }
+
+export async function checkKnowledge(db: Db, model: string): Promise<'ok' | 'empty' | 'mismatch'> {
+  const rows = await db`select model, count(*)::int as n from knowledge_chunks group by model`
+  if (rows.length === 0) {
+    console.warn(JSON.stringify({ evt: 'knowledge_empty' }))
+    return 'empty'
+  }
+  if (rows.some((r) => r.model !== model)) {
+    console.warn(JSON.stringify({ evt: 'knowledge_model_mismatch', expected: model, found: rows.map((r) => ({ model: r.model, n: r.n })) }))
+    return 'mismatch'
+  }
+  return 'ok'
+}

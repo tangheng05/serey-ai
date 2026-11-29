@@ -22,7 +22,7 @@ The db service uses the `pgvector/pgvector:0.8.7-pg18-trixie` image (Postgres 18
 | `TOOL_APPROVAL_SECRET` | Random string of at least 32 characters |
 | `POSTGRES_PASSWORD` | Strong random password; compose uses it for the database and the app's `DATABASE_URL` |
 | `DEFAULT_MODEL`, `DEFAULT_REASONING_EFFORT` | Defaults are fine |
-| `EMBED_MODEL`, `EMBED_DTYPE` | Defaults (`Xenova/bge-m3`, `q8`) match the model baked into the image |
+| `EMBED_MODEL`, `EMBED_DTYPE`, `EMBED_REVISION` | Defaults (`Xenova/bge-m3`, `q8`, a pinned commit) match the model baked into the image; changing any of them needs a re-sync |
 
 `DATABASE_URL` is overridden to the compose `db` service. Postgres is published on `127.0.0.1` only. The script-only variables (`FE_REPO_PATH`) never go on this server.
 
@@ -65,7 +65,7 @@ docker compose run --rm app npm run knowledge:sync
 docker compose up -d
 ```
 
-The sync only embeds changed chunks, so re-running it each deploy is cheap.
+The sync only embeds changed chunks, and a no-op sync never loads the model, so re-running it each deploy is cheap. A sync that changes content or the model loads the model (~1.6 GB) next to the running app: have about 6 GB free, or stop the app first. The app logs `knowledge_empty` or `knowledge_model_mismatch` at startup if the table is empty or was synced with another model.
 
 ## Rollback
 

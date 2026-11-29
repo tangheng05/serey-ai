@@ -7,3 +7,4 @@ node_modules
 evals
 test
 docs
+.cache

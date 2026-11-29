@@ -86,3 +86,11 @@ test('real model', { skip: process.env.EMBED_TEST !== '1', timeout: 600_000 }, a
   const [near, far] = await e.embedDocs(['How to delete your account', 'Connect a custom domain'])
   assert.ok(dot(q, near!) > dot(q, far!))
 })
+
+test('embedDocs([]) does not load the model; identity pins revision and dtype', async () => {
+  let loads = 0
+  const e = createEmbedder({ model: 'Xenova/bge-m3', dtype: 'q8', revision: 'abc', load: async () => (loads++, async () => []) })
+  assert.deepEqual(await e.embedDocs([]), [])
+  assert.equal(loads, 0)
+  assert.equal(e.model, 'Xenova/bge-m3@abc:q8')
+})

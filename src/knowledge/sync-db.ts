@@ -25,6 +25,7 @@ export async function syncKnowledge(opts: {
   const remove = plan.remove.filter((id) => !uploading.has(id))
   console.log(`upload ${plan.upload.length}, remove ${remove.length}`)
   if (opts.dryRun) return { upload: plan.upload.length, remove: remove.length }
+  if (plan.upload.length === 0 && remove.length === 0) return { upload: 0, remove: 0 }
 
   const vectors = await embedder.embedDocs(plan.upload.map((d) => contextualText(d.fields.title, d.markdown)))
   const upserts: StoredChunk[] = plan.upload.map((d, i) => ({

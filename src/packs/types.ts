@@ -14,7 +14,7 @@ export type ToolContext = {
   config: Config
   fetch: typeof fetch
   db: Db
-  // Missing until the app creates one; search then returns [].
+  // Optional; search_knowledge returns [] without one.
   embedder?: Embedder
 }
 
