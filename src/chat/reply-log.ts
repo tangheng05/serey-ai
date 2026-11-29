@@ -25,6 +25,7 @@ export function replyLog(base: Base, now: () => number) {
       outputTokens += usage.outputTokens ?? 0
       cachedInputTokens += usage.inputTokenDetails.cacheReadTokens ?? 0
     },
+    tokens: () => inputTokens + outputTokens,
     write() {
       console.log(
         JSON.stringify({

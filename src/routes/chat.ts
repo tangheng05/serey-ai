@@ -19,9 +19,11 @@ import { rateLimited, resolveOwner } from '../chat/resolve-owner.ts'
 import { createRateLimiter } from '../rate-limit.ts'
 import { describeError } from '../chat/describe-error.ts'
 import { replyLog } from '../chat/reply-log.ts'
+import { addUsage, usedToday } from '../db/usage.ts'
 import { settleReply } from '../chat/settle.ts'
 
 const FRIENDLY_ERROR = 'Sorry, something went wrong. Please try again.'
+const OVER_BUDGET = "You've reached today's assistant limit. It resets tomorrow."
 const HISTORY = 30
 const MAX_BODY_BYTES = 64 * 1024
 const RUN_TIMEOUT_MS = 120_000
@@ -59,6 +61,23 @@ export function chatRoute(deps: AppDeps): Hono {
     if (!messages) return c.json({ error: 'invalid_approval' }, 400)
 
     const pack = pickPack(body.page, body.section, identity, body.communityId, deps.packs ?? registeredPacks)
+
+    if ((await usedToday(db, owner)) >= config.dailyTokenBudget) {
+      const reply: UIMessage = { id: randomUUID(), role: 'assistant', parts: [{ type: 'text', text: OVER_BUDGET }] }
+      const all = [...messages, reply]
+      const version = await claimTurn(db, body.id, owner, pack.id, all, state?.version ?? null, TURN_LOCK_MS)
+      if (version === null) return c.json({ error: 'conflict' }, 409)
+      await finishTurn(db, body.id, owner, pack.id, all, version)
+      const stream = createUIMessageStream({
+        execute: ({ writer }) => {
+          writer.write({ type: 'text-start', id: reply.id })
+          writer.write({ type: 'text-delta', id: reply.id, delta: OVER_BUDGET })
+          writer.write({ type: 'text-end', id: reply.id })
+        },
+      })
+      return createUIMessageStreamResponse({ stream })
+    }
+
     const agent = buildAgent(
       { pack, identity, lang: body.lang, page: body.page, section: body.section, communityId: body.communityId, conversationId: body.id, owner },
       deps,
@@ -104,6 +123,7 @@ export function chatRoute(deps: AppDeps): Hono {
         onError,
         onEnd: async (event) => {
           log.write()
+          await addUsage(db, owner, log.tokens()).catch((err) => logError('usage_failed', err, body.id))
           await save(event.messages)
         },
       })

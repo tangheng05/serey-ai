@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Pack } from '../types.ts'
+import { dashboardTools } from './tools.ts'
 
 // kh and nl copy is machine-written and needs native review.
 export const dashboard: Pack = {
@@ -26,4 +27,5 @@ export const dashboard: Pack = {
     },
   ],
   guide: readFileSync(new URL('./guide.md', import.meta.url), 'utf8'),
+  tools: dashboardTools,
 }

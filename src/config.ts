@@ -13,6 +13,7 @@ const schema = z.object({
   TOOL_APPROVAL_SECRET: z.string().min(32),
   DEFAULT_MODEL: z.preprocess(optional, z.string().default('grok-4.7')),
   DEFAULT_REASONING_EFFORT: z.preprocess(optional, z.enum(['none', 'low', 'medium', 'high']).default('low')),
+  DAILY_TOKEN_BUDGET: z.preprocess(optional, z.coerce.number().int().positive().default(200000)),
 })
 
 export type ReasoningEffort = 'none' | 'low' | 'medium' | 'high'
@@ -28,6 +29,7 @@ export type Config = {
   toolApprovalSecret: string
   defaultModel: string
   defaultReasoningEffort: ReasoningEffort
+  dailyTokenBudget: number
 }
 
 export function loadConfig(env: Record<string, string | undefined>): Config {
@@ -48,5 +50,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     toolApprovalSecret: e.TOOL_APPROVAL_SECRET,
     defaultModel: e.DEFAULT_MODEL,
     defaultReasoningEffort: e.DEFAULT_REASONING_EFFORT,
+    dailyTokenBudget: e.DAILY_TOKEN_BUDGET,
   }
 }
