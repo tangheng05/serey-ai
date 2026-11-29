@@ -19,7 +19,7 @@ Serey is a platform where writers, journalists, creators, podcasters and organis
 - Upgrading starts the new plan right away and the old one stops automatically.
 - Plans renew automatically. Auto-renew can be turned off under Manage on the plan page, and access continues until the end date.
 - If a renewal fails, the plan page shows "Your last payment failed". The user can choose Update payment method and pick another card.
-- When a plan ends there is a 7-day grace period to renew. After that the site goes offline, but the content is kept. Renewing brings it back.
+- When a plan ends there is a grace period of 7 days to renew. After that the site goes offline, but the content is kept. Renewing brings it back.
 
 ## Earning
 

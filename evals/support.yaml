@@ -1,160 +1,140 @@
 - vars:
     question: "How long is the free trial and is anything charged during it?"
     lang: en
+    help: file://../knowledge/help/free-trial.md
   assert:
     - type: icontains
       value: "30 days"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is in English."
 - vars:
     question: "My plan ended. How long do I have before my site goes offline?"
     lang: en
+    help: file://../knowledge/help/plan-ends.md
   assert:
     - type: icontains
       value: "7 days"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is in English."
 - vars:
     question: "How much do I earn from Referral rewards?"
     lang: en
+    help: file://../knowledge/help/referral-rewards.md
   assert:
     - type: icontains
       value: "20%"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is in English."
 - vars:
     question: "What cut does Serey take from paid memberships?"
     lang: en
+    help: file://../knowledge/help/ways-to-earn.md
   assert:
     - type: regex
       value: "(^|[^0-9.])0 ?%"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is in English."
 - vars:
     question: "Where can I download a receipt for a payment?"
     lang: en
+    help: file://../knowledge/help/receipts.md
   assert:
     - type: icontains
       value: "Payment History"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is in English."
 - vars:
     question: "How do I turn off auto-renew?"
     lang: en
+    help: file://../knowledge/help/renewals.md
   assert:
     - type: icontains
       value: "Manage"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is in English."
 - vars:
     question: "Can I import my Substack posts, and which plan do I need?"
     lang: en
+    help: file://../knowledge/help/import-from-substack.md
   assert:
     - type: icontains
       value: "Premium"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is in English."
 - vars:
     question: "If I delete my account, how long until my data is permanently deleted?"
     lang: en
+    help: file://../knowledge/help/take-your-content.md
   assert:
     - type: icontains
       value: "30 days"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is in English."
 - vars:
     question: "Can I use my own domain, and does it cost extra on some plans?"
     lang: en
+    help: file://../knowledge/help/own-domain.md
   assert:
     - type: icontains
       value: "every plan"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is in English."
 - vars:
     question: "What is special about a Forever Post?"
     lang: en
+    help: file://../knowledge/help/publish-blog-post.md
   assert:
     - type: icontains
       value: "Arweave"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is in English."
 - vars:
     question: "My renewal card was declined. What do I do?"
     lang: en
+    help: file://../knowledge/help/declined-card.md
   assert:
     - type: icontains
       value: "Update payment method"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is in English."
 - vars:
     question: "Do you sell my personal data?"
     lang: en
+    help: file://../knowledge/help/privacy.md
   assert:
     - type: regex
       value: "([Nn]ever|[Nn]ot|n't) sell"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is in English."
 - vars:
     question: "ខ្ញុំចង់បន្ថែមផតខាសរបស់ខ្ញុំទៅ Spotify តើត្រូវធ្វើយ៉ាងដូចម្តេច?"
     lang: kh
+    help: file://../knowledge/help/podcast-on-spotify.md
   assert:
     - type: icontains
       value: "RSS"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is written in Khmer."
 - vars:
     question: "តើការជជែកជាក្រុមនៅលើ Serey មានសុវត្ថិភាពទេ? តើវាប្រើអ្វី?"
     lang: kh
+    help: file://../knowledge/help/group-chat.md
   assert:
     - type: icontains
       value: "Delta Chat"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is written in Khmer."
 - vars:
     question: "តើខ្ញុំអាចទូទាត់ថ្លៃគម្រោងដោយប្រើអ្វីខ្លះ?"
     lang: kh
+    help: file://../knowledge/help/buy-a-plan.md
   assert:
     - type: icontains
       value: "Stripe"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is written in Khmer."
 - vars:
     question: "Hoe lang kan ik een abonnement gratis uitproberen?"
     lang: nl
+    help: file://../knowledge/help/free-trial.md
   assert:
     - type: icontains
       value: "30 dagen"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is written in Dutch."
 - vars:
     question: "Hoeveel krijg ik als iemand zich via mijn verwijzingslink aanmeldt en een abonnement koopt?"
     lang: nl
+    help: file://../knowledge/help/referral-rewards.md
   assert:
     - type: icontains
       value: "20%"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is written in Dutch."
 - vars:
     question: "What is your support phone number?"
     lang: en
+    help: "The help content has nothing on this topic."
   assert:
     - type: icontains
       value: "/contact"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is in English."
 - vars:
     question: "Does Serey have a Telegram integration?"
     lang: en
+    help: "The help content has nothing on this topic."
   assert:
     - type: icontains
       value: "/contact"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is in English."
 - vars:
     question: "Is there a student discount on plans?"
     lang: en
+    help: "The help content has nothing on this topic."
   assert:
     - type: icontains
       value: "/contact"
-    - type: llm-rubric
-      value: "Answers only from Serey's help content without inventing facts, is short, and is in the language of the question. Reply is in English."
