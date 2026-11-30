@@ -90,6 +90,37 @@ Product and shop results render as cards in both docks (dashboard and Cambodia):
 
 They use the shared card container. A small follow-on in the same plan.
 
+### Carried over from the old bot (owner asked 30 Nov: "look into our old bot … reuse … improve it")
+
+Source: inventory of github.com/tangheng05/SEREY-chatbot (2026-11-30).
+
+- **Tutorial videos:** the site payload includes each guide's `video` field (per language). The bot links the tutorial video when one exists, as the old bot did for 9 guides.
+- **Books:** a `search_books({ query? })` live tool on the public `/book-information/books`, with the same whitelist and card rules as products.
+- **Shops:** `list_shops` adds hours and open state when serey-api returns them. Product whitelists add discount fields (old price, discount %).
+- **Missing how-tos become Help Center guides** (owner reviews the copy).
+  - Five new guides are written from the real fe screens and routes and added to fe `src/content/help/guides.mjs`, so the site and the bot get them together:
+    - publish a video
+    - publish a podcast episode
+    - create a community/platform
+    - publish a blog post (full steps; today's guide is a stub)
+    - open a shop
+  - The old bot's "open a shop" text is the starting point; its stale facts are not.
+- **Writing help in the post editor:** a `writing` pack for `/blog/post/new` and `/blog/post/edit`.
+  - It answers how-to questions about the editor and reviews the draft on request.
+  - The fe sends the draft (title plus plain text, capped at 8000 characters) as page context on a review request only.
+  - It replaces the old `post_guide` and `writing_review` flows, which still call the old service. The fe `post_guide` dock moves onto `/api/ai/assistant` like the Cambodia dock did.
+- **Small rules into the support guide:** identity ("I'm Serey's assistant"), no greeting on follow-up turns, "Feed" naming, and report-a-bug pointing to `/report-bug`.
+- **Evals:** port the old retrieval queries that have no counterpart, and add a Khmer answer case and the plan-price case.
+- **Not ported:**
+  - the `ai-training-data` endpoint and its transforms;
+  - telling buyers to contact sellers by Telegram or phone;
+  - Mem0 memory keyed by an unauthenticated `user_id`;
+  - `##LINKS##` text markers;
+  - the daily full-collection wipe;
+  - weather, token-price and fundraiser chunks;
+  - stale facts: 8.5%/1.2% fees, a "20–25%" referral, `/tutorials`, explorer and Cambodia travel pages, and "two languages".
+- **Stays on the old service for now:** `categorize-post` (fe `src/pages/api/posts/categorize.js`, `src/pages/api/ai/substack-categories.js`), `summarize-post` (via serey-api), and the website builder. Moving those is a separate project, so the old service can't be switched off yet.
+
 ## Constraints
 
 - serey-ai: erasable TS, `.ts` imports, `node --test`, AI SDK from `node_modules/ai/docs`, never touch Serey's DB, short commits, no trailers.
