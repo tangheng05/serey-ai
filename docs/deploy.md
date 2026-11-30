@@ -41,7 +41,7 @@ docker compose up -d
 curl localhost:8080/health   # {"status":"ok"}
 ```
 
-Migrations and the sync are not run on startup. The app logs `{"evt":"embedder_ready",...}` once the model is loaded and exits non-zero if it can't load.
+Migrations and the sync are not run on startup. The app pulls the site help content from `SITE_KNOWLEDGE_URL` at startup when the stored copy is over 24 h old, then every 24 h; `npm run knowledge:sync` is "sync now". Allow the serey-ai server through Cloudflare for `/api/help/knowledge`. The app logs `{"evt":"embedder_ready",...}` once the model is loaded and exits non-zero if it can't load.
 
 ## Network
 

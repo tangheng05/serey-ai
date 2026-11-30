@@ -96,7 +96,7 @@ test('resolveSite with nothing stored returns none and sync keeps help chunks', 
   await writeFile(join(knowledgeDir, 'help', 'x.md'), '# x\n\nxray text\n')
   const embedder = createFakeEmbedder(1024)
   await syncKnowledge({ db, embedder, knowledgeDir, packsDir })
-  assert.deepEqual(await resolveSite(db, 'http://x', failing), { docs: [], source: 'none' })
+  assert.deepEqual(await resolveSite(db, 'http://x', failing), { docs: [], source: 'none', reason: 'offline' })
 
   await rm(join(knowledgeDir, 'help', 'x.md'))
   await writeFile(join(knowledgeDir, 'other.md'), '# other\n\nbody\n')
@@ -118,15 +118,45 @@ test('site docs replace repo docs with the same source', { skip }, async () => {
   assert.deepEqual(rows.map((r) => r.title), ['Create a free account'])
 })
 
-test('a new version replaces the stored row, the same version does not write', { skip }, async () => {
+test('a new version replaces the stored row, the same version only touches fetched_at', { skip }, async () => {
   await resolveSite(db, 'http://x', json(payload('v1')))
-  const [a] = await db`select fetched_at from site_knowledge`
+  await db`update site_knowledge set fetched_at = now() - interval '2 days'`
+  const [a] = await db`select fetched_at, version, payload from site_knowledge`
   await resolveSite(db, 'http://x', json(payload('v1')))
-  const [b] = await db`select fetched_at from site_knowledge`
-  assert.deepEqual(a!.fetched_at, b!.fetched_at)
+  const [b] = await db`select fetched_at, version, payload from site_knowledge`
+  assert.ok(b!.fetched_at > a!.fetched_at)
+  assert.equal(b!.version, a!.version)
+  assert.deepEqual(b!.payload, a!.payload)
   await resolveSite(db, 'http://x', json(payload('v2')))
   const rows = await db`select version from site_knowledge`
   assert.deepEqual(rows.map((r) => r.version), ['v2'])
+})
+
+test('fetchSitePayload rejects malformed guides and faq', async () => {
+  const good = payload()
+  const bad = [
+    { ...good, guides: [{ ...good.guides[0], slug: '' }] },
+    { ...good, guides: [{ ...good.guides[0], title: 5 }] },
+    { ...good, guides: [good.guides[0], null] },
+    { ...good, faq: 'x' },
+    { ...good, faq: [{ id: 'a', title: {}, items: 'nope' }] },
+    { ...good, faq: [{ id: 'a', title: {}, items: [{ q: {} }] }] },
+    { ...good, faq: [{ title: {}, items: [] }] },
+  ]
+  for (const b of bad) assert.equal((await fetchSitePayload('http://x', json(b))).ok, false, JSON.stringify(b).slice(0, 60))
+})
+
+test('a stored row that cannot become docs counts as none', { skip }, async () => {
+  await db`insert into site_knowledge (id, version, payload) values (1, 'old', ${db.json({ version: 'old', guides: [null] } as never)})`
+  const r = await resolveSite(db, 'http://x', failing)
+  assert.equal(r.source, 'none')
+  assert.deepEqual(r.docs, [])
+})
+
+test('resolveSite reports the fetch failure reason', { skip }, async () => {
+  assert.equal((await resolveSite(db, 'http://x', failing)).reason, 'offline')
+  await resolveSite(db, 'http://x', json(payload()))
+  assert.equal((await resolveSite(db, 'http://x', json({}, 503))).reason, 'status 503')
 })
 
 test('fetchSitePayload sends a user agent and a timeout signal, and maps aborts to ok:false', async () => {

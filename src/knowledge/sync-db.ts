@@ -1,7 +1,7 @@
 import type { Db } from '../db/client.ts'
 import { chunkHash, chunkHeading, contextualText, type KnowledgeDoc } from './chunk.ts'
 import type { Embedder } from './embedder.ts'
-import { resolveSite } from './site.ts'
+import { resolveSite, type SiteResolution } from './site.ts'
 import { loadSources } from './sources.ts'
 import { applyChunkChanges, listChunkHashes, type StoredChunk } from './store.ts'
 import { planSync } from './sync.ts'
@@ -13,14 +13,16 @@ export async function syncKnowledge(opts: {
   packsDir: string
   dryRun?: boolean
   site?: { url: string; fetch?: typeof fetch }
-}): Promise<{ upload: number; remove: number }> {
+}): Promise<{ upload: number; remove: number; site?: Pick<SiteResolution, 'source' | 'version' | 'reason'> }> {
   const { db, embedder } = opts
   let sources = await loadSources({ knowledgeDir: opts.knowledgeDir, packsDir: opts.packsDir })
   let keepPrefixes: string[] = []
+  let siteInfo: Pick<SiteResolution, 'source' | 'version' | 'reason'> | undefined
   if (opts.site) {
     const site = await resolveSite(db, opts.site.url, opts.site.fetch)
     const replaced = new Set(site.docs.map((d) => d.fields.source))
     sources = [...sources.filter((d) => !replaced.has(d.fields.source)), ...site.docs]
+    siteInfo = { source: site.source, version: site.version, reason: site.reason }
     if (site.source === 'none') keepPrefixes = ['help/', 'faq/']
   }
   const desired: KnowledgeDoc[] = sources.map((d) => ({
@@ -35,8 +37,8 @@ export async function syncKnowledge(opts: {
   const uploading = new Set(plan.upload.map((d) => d.name))
   const remove = plan.remove.filter((id) => !uploading.has(id))
   console.log(`upload ${plan.upload.length}, remove ${remove.length}`)
-  if (opts.dryRun) return { upload: plan.upload.length, remove: remove.length }
-  if (plan.upload.length === 0 && remove.length === 0) return { upload: 0, remove: 0 }
+  if (opts.dryRun) return { upload: plan.upload.length, remove: remove.length, ...(siteInfo && { site: siteInfo }) }
+  if (plan.upload.length === 0 && remove.length === 0) return { upload: 0, remove: 0, ...(siteInfo && { site: siteInfo }) }
 
   const vectors = await embedder.embedDocs(plan.upload.map((d) => contextualText(d.fields.title, d.markdown)))
   const upserts: StoredChunk[] = plan.upload.map((d, i) => ({
@@ -52,5 +54,5 @@ export async function syncKnowledge(opts: {
     embedding: vectors[i]!,
   }))
   await applyChunkChanges(db, upserts, remove)
-  return { upload: upserts.length, remove: remove.length }
+  return { upload: upserts.length, remove: remove.length, ...(siteInfo && { site: siteInfo }) }
 }

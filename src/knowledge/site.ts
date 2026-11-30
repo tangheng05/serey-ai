@@ -17,6 +17,13 @@ export type SiteFaqGroup = {
 
 export type SitePayload = { version: string; guides: SiteGuide[]; faq: SiteFaqGroup[] }
 
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isStr = (v: unknown) => typeof v === 'string' && v.length > 0
+
+const validGuide = (g: unknown) => isObj(g) && isStr(g.slug) && isStr(g.title)
+const validFaqGroup = (f: unknown) =>
+  isObj(f) && isStr(f.id) && isObj(f.title) && Array.isArray(f.items) && f.items.every((i) => isObj(i) && isObj(i.q) && isObj(i.a))
+
 export async function fetchSitePayload(
   url: string,
   fetchImpl: typeof fetch = fetch,
@@ -27,7 +34,9 @@ export async function fetchSitePayload(
     const body = (await res.json()) as Partial<SitePayload> | null
     if (!body || typeof body.version !== 'string' || !body.version) return { ok: false, reason: 'missing version' }
     if (!Array.isArray(body.guides) || body.guides.length === 0) return { ok: false, reason: 'no guides' }
-    return { ok: true, payload: { version: body.version, guides: body.guides, faq: Array.isArray(body.faq) ? body.faq : [] } }
+    if (!body.guides.every(validGuide)) return { ok: false, reason: 'malformed guides' }
+    if (!Array.isArray(body.faq) || !body.faq.every(validFaqGroup)) return { ok: false, reason: 'malformed faq' }
+    return { ok: true, payload: { version: body.version, guides: body.guides, faq: body.faq } }
   } catch (err) {
     return { ok: false, reason: err instanceof Error ? err.message : 'fetch failed' }
   }
@@ -65,11 +74,9 @@ export function siteDocs(p: SitePayload): KnowledgeDoc[] {
   return [...p.guides.flatMap(guideDocs), ...p.faq.flatMap(faqDocs)]
 }
 
-export async function resolveSite(
-  db: Db,
-  url: string,
-  fetchImpl?: typeof fetch,
-): Promise<{ docs: KnowledgeDoc[]; source: 'fresh' | 'stored' | 'none'; version?: string }> {
+export type SiteResolution = { docs: KnowledgeDoc[]; source: 'fresh' | 'stored' | 'none'; version?: string; reason?: string }
+
+export async function resolveSite(db: Db, url: string, fetchImpl?: typeof fetch): Promise<SiteResolution> {
   const [stored] = await db`select version, payload from site_knowledge where id = 1`
   const fetched = await fetchSitePayload(url, fetchImpl)
   if (fetched.ok) {
@@ -79,9 +86,17 @@ export async function resolveSite(
         insert into site_knowledge (id, version, fetched_at, payload)
         values (1, ${payload.version}, now(), ${db.json(payload as never)})
         on conflict (id) do update set version = excluded.version, fetched_at = excluded.fetched_at, payload = excluded.payload`
+    } else {
+      await db`update site_knowledge set fetched_at = now() where id = 1`
     }
     return { docs: siteDocs(payload), source: 'fresh', version: payload.version }
   }
-  if (stored) return { docs: siteDocs(stored.payload as SitePayload), source: 'stored', version: stored.version }
-  return { docs: [], source: 'none' }
+  if (stored) {
+    try {
+      return { docs: siteDocs(stored.payload as SitePayload), source: 'stored', version: stored.version, reason: fetched.reason }
+    } catch {
+      // unusable stored row counts as none
+    }
+  }
+  return { docs: [], source: 'none', reason: fetched.reason }
 }
