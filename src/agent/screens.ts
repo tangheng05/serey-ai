@@ -1,5 +1,5 @@
 import type { ToolContext } from '../packs/types.ts'
-import { loadCommunities } from '../packs/discovery/tools.ts'
+import { loadCommunities, type CommunityCache } from '../packs/discovery/tools.ts'
 
 const PAGES: Record<string, string> = {
   '/': 'The Serey home page, the feed of posts and communities.',
@@ -16,65 +16,41 @@ const PAGES: Record<string, string> = {
   '/social-media-owners/buy-serey-coins/approval': 'The page showing the approval status of a Serey coins purchase.',
 }
 
-// Keys are the fe constants.SOCIAL_MEDIA_OWNER_MENU values on the owner dashboard.
+// Dashboard menu keys (fe constants.SOCIAL_MEDIA_OWNER_MENU) that social-media-owners/index.js renders; wording from each screen's own title.
 const SECTIONS: Record<string, string> = {
-  CUSTOMIZE_LOGO: 'The dashboard Logo screen, to change the platform logo and icon.',
-  CUSTOMIZE_LANDING_PAGE: 'The dashboard Landing Page screen, to edit the public homepage.',
-  AI_LANDING_PAGE_BUILDER: 'The AI Website Builder screen, to build the homepage with AI.',
-  CUSTOMIZE_NAVBAR: 'The dashboard Navbar screen, to choose and rename the menu items.',
-  CUSTOMIZE_NAVBAR_MOBILE: 'The dashboard Mobile Navbar screen, to set up the phone menu.',
-  BLOG: 'The dashboard Blog screen, to manage blog posts and posting rules.',
-  QUIZ_MANAGEMENT: 'The dashboard Quiz screen, to manage quizzes.',
-  MANAGE_USER: 'The dashboard Members screen, to manage the people in the platform.',
-  PIN_POST: 'The dashboard Pin Posts screen, to pin posts to the top.',
-  DELETE_POST: 'The dashboard Delete Posts screen, to remove posts.',
-  DELETE_POST_GALLERY: 'The dashboard Delete Photos screen, to remove gallery posts.',
-  DELETE_POST_VIDEO: 'The dashboard Delete Videos screen, to remove video posts.',
-  CATEGORY_MANAGEMENT: 'The dashboard Categories screen, to manage post categories.',
-  BAN_USER: 'The dashboard Ban Users screen, to ban and unban members.',
-  BLOCK_USER: 'The dashboard Block Users screen, to block members.',
-  MANAGE_VIDEO: 'The dashboard Videos screen, to manage videos.',
-  VIDEO_RECOMMENDED: 'The dashboard Recommended Videos screen, to choose featured videos.',
-  SPECIAL_VIDEO: 'The dashboard Special Videos screen, to manage special videos.',
-  MANAGE_GALLERY: 'The dashboard Gallery screen, to manage photos.',
-  MANAGE_ADS: 'The dashboard Advertising screen, to set up ads on the platform.',
-  MANAGE_PAYOUT: 'The dashboard Payout screen, to see earnings and request payouts.',
-  ENABLE_PREMIUM_CM: 'The dashboard screen to turn on paid membership.',
-  PAID_MEMBERSHIP_SETTING: 'The dashboard Paid Membership Settings screen, with plans and earnings.',
-  PRICE_SETTING: 'The dashboard Price Settings screen, to set membership prices.',
-  COMMUNITY_PAYOUT: 'The dashboard Earnings screen, shown inside Paid Membership Settings.',
-  REMOVE_PAID_MEMBERSHIP_FEATURE: 'The dashboard screen to turn off paid membership.',
-  LIST_SUBSCRIBER: 'The dashboard Subscribers screen, listing paid members.',
-  SUBSCRIBER_STATS: 'The dashboard Subscriber Stats screen, with paid member numbers.',
-  MANAGE_CUSTOM_MEMBER: 'The dashboard Custom Members screen, to manage hand-picked members.',
-  CREATE_SUPERHUB: 'The dashboard screen to create a Superhub, a platform that groups other platforms.',
-  SUPERHUB_JOIN_REQUESTS: 'The dashboard Join Requests screen, to approve platforms joining a Superhub.',
-  COMMUNITY_SETTING: 'The dashboard Platform Settings screen (name, domain and other basics).',
-  SHOP: 'The dashboard Online Shop screen, to manage products and orders.',
-  FEATURED_PRODUCTS: 'The dashboard Featured Products screen, to choose shop products to highlight.',
-  MANAGE_REFERRAL_PAYOUT: 'The dashboard Referral Payout screen.',
-  MANAGE_DONATION_PAYOUT: 'The dashboard Donation Payout screen.',
-  FUEL_PRICES: 'The dashboard Fuel Prices screen.',
-  MANAGE_AD_PURCHASES: 'The dashboard Ad Purchases screen, to review ads bought on the platform.',
-  AD_PURCHASE_SETTINGS: 'The dashboard Ad Purchase Settings screen.',
-  SUBSCRIPTION_CONTROLS: 'The dashboard Subscription Controls screen, to manage member subscriptions.',
-  SUBSTACK_IMPORT: 'The dashboard Substack Import screen, to move a Substack newsletter and its readers into the platform.',
-  EMAIL_TEMPLATES: 'The dashboard Email Templates screen, to edit the emails sent to members.',
-  POC_SUBSCRIBERS: 'The dashboard Email Subscribers screen, listing newsletter subscribers.',
-  COMMUNITY_CHAT: 'The dashboard Chat screen, to manage chat rooms and rules.',
-  APP_FACTORY: 'The dashboard App screen, to request a mobile app for the platform.',
-  STRIPE_CONNECT: 'The dashboard Stripe screen, to connect Stripe for card payments.',
-  CREATOR_OWNERSHIP: 'The dashboard Ownership screen, to transfer or share platform ownership.',
-  MANAGE_SUBSCRIPTION_DISCOUNTS: 'The dashboard Discounts screen, to manage subscription discounts.',
-  MARKETING_OPT_IN_USERS: 'The dashboard Marketing Contacts screen, listing members who opted in to emails.',
-  ANONYMOUS_INVITES: 'The dashboard Anonymous Invites screen, to create private invite links.',
-  CREATOR_ANNOUNCEMENTS: 'The dashboard Announcements screen, to post a banner for members.',
-  ACCOUNT_RECOVERY: 'The dashboard Account Recovery screen, to help members regain access.',
-  MANAGE_COPYRIGHT_REPORTS: 'The dashboard Copyright Reports screen, to review copyright complaints.',
-  ANALYTICS: 'The dashboard Analytics screen, with visits and growth numbers.',
-  PLATFORM_ANALYTICS: 'The dashboard Platform Analytics screen, with overall platform numbers.',
-  EXPORT_DATA: 'The dashboard Export Data screen, to download the platform\'s data.',
-  STORAGE: 'The dashboard Storage screen, showing space used by uploads.',
+  CUSTOMIZE_LOGO: 'The Update Logo screen, to upload and customize the platform logo.',
+  CUSTOMIZE_LANDING_PAGE: 'The Edit Homepage (or Create Homepage) screen, to design and publish the landing page.',
+  CUSTOMIZE_NAVBAR: 'The Navbar Customization screen, to personalize the navigation bar for desktop and mobile.',
+  BLOG: 'The Blog screen, to manage categories and pin or delete blog posts.',
+  PIN_POST: 'The Pin Post screen, to pin posts that are important.',
+  DELETE_POST: 'The Delete Post screen, to remove posts by members.',
+  CATEGORY_MANAGEMENT: 'The Category Management screen, to manage categories and sub categories.',
+  MANAGE_USER: 'The Manage Users screen, to ban or block users.',
+  BAN_USER: 'The Ban Users screen; banned users cannot view, post, comment or vote.',
+  BLOCK_USER: 'The Block Users screen, to block users who do not follow the policy.',
+  MANAGE_VIDEO: 'The Video screen, to organize videos from members.',
+  VIDEO_RECOMMENDED: 'The Recommended Videos screen.',
+  SPECIAL_VIDEO: 'The Special Video screen.',
+  DELETE_POST_VIDEO: 'The Delete Video screen, to permanently delete videos shared by members.',
+  MANAGE_GALLERY: 'The Gallery screen, to manage photo galleries shared by members.',
+  DELETE_POST_GALLERY: 'The Delete Photo screen, to permanently delete gallery photos shared by members.',
+  MANAGE_CUSTOM_MEMBER: 'The Manage Member screen, to choose which members can post.',
+  ENABLE_PREMIUM_CM: 'The Premium Content Setup screen.',
+  PAID_MEMBERSHIP_SETTING: 'The Paid Membership Settings screen, to manage subscription tiers, audience and payout settings.',
+  PRICE_SETTING: 'The Pricing Settings screen, to set monthly subscription rates.',
+  LIST_SUBSCRIBER: 'The Subscribers List screen, to manage the reader list and tier access.',
+  SUBSCRIPTION_CONTROLS: 'The Your Platform Subscription Plan screen.',
+  SHOP: 'The Manage shop screen, to view and manage the platform shop.',
+  SUBSTACK_IMPORT: 'The Import from Substack screen.',
+  EMAIL_TEMPLATES: 'The Email design screen.',
+  POC_SUBSCRIBERS: 'The Email Subscription screen, to view email subscribers.',
+  COMMUNITY_CHAT: 'The Platform Chat Controls screen.',
+  APP_FACTORY: 'The App Factory screen, to request a custom app built for the platform.',
+  SUPERHUB_JOIN_REQUESTS: 'The Superhub Network screen, to review join requests and manage communities under the superhub.',
+  ANONYMOUS_INVITES: 'The Anonymous Invites screen.',
+  EXPORT_DATA: 'The Export Data screen, to download subscribers and content as readable pages or a CSV spreadsheet.',
+  STORAGE: 'The Platform Storage screen.',
+  MANAGE_COPYRIGHT_REPORTS: 'The Copyright Reports screen, to review reports and remove infringing posts.',
 }
 
 export function describeScreen(page: string, section?: string): string | undefined {
@@ -85,14 +61,36 @@ export function describeScreen(page: string, section?: string): string | undefin
 
 export type Platform = { title: string; dns: string | null }
 
-export async function platformFor(ctx: ToolContext): Promise<Platform | undefined> {
+const FAIL_TTL_MS = 30_000
+const sharedFailures = new Map<string, number>()
+
+type PlatformOpts = { timeoutMs?: number; failures?: Map<string, number>; now?: () => number; cache?: CommunityCache }
+
+// Never waits long: a slow or failing serey-api just means no platform= in the context.
+export async function platformFor(ctx: ToolContext, opts: PlatformOpts = {}): Promise<Platform | undefined> {
   if (ctx.communityId === undefined) return undefined
+  const { timeoutMs = 2000, failures = sharedFailures, now = Date.now } = opts
+  const key = ctx.config.sereyApiUrl
+  const failedAt = failures.get(key)
+  if (failedAt !== undefined && now() - failedAt < FAIL_TTL_MS) return undefined
+  let timer: number | NodeJS.Timeout | undefined
   try {
-    const r = await loadCommunities(ctx)
-    if (!r.ok) return undefined
+    const r = await Promise.race([
+      loadCommunities(ctx, opts.cache),
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs)
+      }),
+    ])
+    if (!r?.ok) {
+      failures.set(key, now())
+      return undefined
+    }
     const hit = r.all.find((c) => String(c.community_id) === String(ctx.communityId))
     return hit && { title: hit.title, dns: hit.dns }
   } catch {
+    failures.set(key, now())
     return undefined
+  } finally {
+    clearTimeout(timer)
   }
 }
