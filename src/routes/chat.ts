@@ -22,9 +22,15 @@ import { describeError } from '../chat/describe-error.ts'
 import { replyLog } from '../chat/reply-log.ts'
 import { addUsage, usedToday } from '../db/usage.ts'
 import { settleReply } from '../chat/settle.ts'
+import type { Lang } from '../packs/types.ts'
 
 const FRIENDLY_ERROR = 'Sorry, something went wrong. Please try again.'
-const OVER_BUDGET = "You've reached today's assistant limit. It resets tomorrow."
+// kh and nl copy is machine-written and needs native review.
+const OVER_BUDGET: Record<Lang, string> = {
+  en: "You've reached today's assistant limit. It resets tomorrow.",
+  kh: 'អ្នកបានប្រើអស់ដែនកំណត់របស់ជំនួយការសម្រាប់ថ្ងៃនេះហើយ។ វានឹងកំណត់ឡើងវិញនៅថ្ងៃស្អែក។',
+  nl: 'Je hebt de limiet van de assistent voor vandaag bereikt. Morgen wordt die opnieuw ingesteld.',
+}
 const HISTORY = 30
 const MAX_BODY_BYTES = 64 * 1024
 const RUN_TIMEOUT_MS = 120_000
@@ -70,7 +76,7 @@ export function chatRoute(deps: AppDeps): Hono {
     const pack = pickPack(body.page, body.section, identity, body.communityId, deps.packs ?? registeredPacks)
 
     if ((await usedToday(db, owner)) >= config.dailyTokenBudget) {
-      const reply: UIMessage = { id: randomUUID(), role: 'assistant', parts: [{ type: 'text', text: OVER_BUDGET }] }
+      const reply: UIMessage = { id: randomUUID(), role: 'assistant', parts: [{ type: 'text', text: OVER_BUDGET[body.lang] }] }
       const all = [...settleReply(messages), reply]
       const version = await claimTurn(db, body.id, owner, pack.id, all, state?.version ?? null, TURN_LOCK_MS)
       if (version === null) return c.json({ error: 'conflict' }, 409)
@@ -78,7 +84,7 @@ export function chatRoute(deps: AppDeps): Hono {
       const stream = createUIMessageStream({
         execute: ({ writer }) => {
           writer.write({ type: 'text-start', id: reply.id })
-          writer.write({ type: 'text-delta', id: reply.id, delta: OVER_BUDGET })
+          writer.write({ type: 'text-delta', id: reply.id, delta: OVER_BUDGET[body.lang] })
           writer.write({ type: 'text-end', id: reply.id })
         },
       })

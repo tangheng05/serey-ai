@@ -46,11 +46,11 @@ const model = new MockLanguageModelV4({
 })
 
 const app = createApp({ config, db, fetch: (async () => new Response('{}', { status: 401 })) as unknown as typeof fetch, model: () => model })
-const post = (id: string, anon: string) =>
+const post = (id: string, anon: string, lang = 'en') =>
   app.request('/v1/chat', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-service-key': 'svc', 'x-serey-client-ip': anon },
-    body: JSON.stringify({ id, message: { id: randomUUID(), role: 'user', parts: [{ type: 'text', text: 'hi' }] }, page: '/home', lang: 'en' }),
+    body: JSON.stringify({ id, message: { id: randomUUID(), role: 'user', parts: [{ type: 'text', text: 'hi' }] }, page: '/home', lang }),
   })
 
 test('addUsage accumulates per owner per day', { skip }, async () => {
@@ -81,4 +81,54 @@ test('over budget streams the limit message, skips the model and saves the conve
   const saved = (await loadConversation(db, id, owner))!
   assert.equal(saved.length, 4)
   assert.equal((saved[3].parts[0] as any).text, "You've reached today's assistant limit. It resets tomorrow.")
+})
+
+test('a client abort mid-reply still saves the turn and releases the lock', { skip }, async () => {
+  let started!: () => void
+  const midReply = new Promise<void>((r) => (started = r))
+  const hanging = new MockLanguageModelV4({
+    doStream: async ({ abortSignal }) => ({
+      stream: new ReadableStream({
+        start(c) {
+          c.enqueue({ type: 'text-start', id: 't' } as never)
+          c.enqueue({ type: 'text-delta', id: 't', delta: 'partial' } as never)
+          started()
+          abortSignal?.addEventListener('abort', () => c.error(abortSignal.reason))
+        },
+      }),
+    }),
+  })
+  const abortApp = createApp({ config, db, fetch: (async () => new Response('{}', { status: 401 })) as unknown as typeof fetch, model: () => hanging })
+  const id = randomUUID()
+  const ctl = new AbortController()
+  const res = await abortApp.request('/v1/chat', {
+    method: 'POST',
+    signal: ctl.signal,
+    headers: { 'content-type': 'application/json', 'x-service-key': 'svc', 'x-serey-client-ip': '10.9.9.9' },
+    body: JSON.stringify({ id, message: { id: randomUUID(), role: 'user', parts: [{ type: 'text', text: 'hi' }] }, page: '/home', lang: 'en' }),
+  })
+  assert.equal(res.status, 200)
+  const reader = res.body!.getReader()
+  await midReply
+  await reader.read()
+  ctl.abort()
+  let row
+  for (let i = 0; i < 50; i++) {
+    ;[row] = await db`select busy_until, jsonb_array_length(messages) as n from conversations where id = ${id}`
+    if (row?.busy_until === null) break
+    await new Promise((r) => setTimeout(r, 20))
+  }
+  assert.equal(row?.busy_until, null)
+  assert.equal(row?.n, 1)
+})
+
+test('over budget replies in the request language', { skip }, async () => {
+  const anon = `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`
+  const id = randomUUID()
+  await (await post(id, anon, 'kh')).text()
+  const [row] = await db`select owner from conversations where id = ${id}`
+  await addUsage(db, row.owner as string, 100)
+  const text = await (await post(id, anon, 'kh')).text()
+  assert.match(text, /អ្នកបានប្រើអស់ដែនកំណត់/)
+  assert.doesNotMatch(text, /assistant limit/)
 })
