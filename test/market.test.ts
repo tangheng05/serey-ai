@@ -263,7 +263,7 @@ test('seller-written names, shop names, titles and authors are redacted', async 
   const a = makeCtx(() => json(prods), anon)
   const p: any = await run(marketTools(a.ctx, createMarketCache()).search_products, {})
   assert.doesNotMatch(JSON.stringify(p), /345|sellerx/)
-  assert.equal(p.products[0].name, 'Jam Call [removed] [removed]')
+  assert.equal(p.products[0].name, 'Jam Call [removed]')
   assert.ok(p.products[1].name.length > 0 && p.products[1].shop_name.length > 0)
   const det = fx('product-detail')
   det.data.name = `Jam ${c}`

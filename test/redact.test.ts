@@ -34,13 +34,58 @@ const removed: [string, string][] = [
   ['០១២៣៤៥៦៧៨', '៣៤៥'],
   ['Call 012 345 678 5 pcs left', '345'],
   ['tel012345678', '012345678'],
+  ['name(at)shop.com', 'shop'],
+  ['user at gmail dot com', 'gmail'],
+  ['user (@) gmail.com', 'gmail'],
+  ['t . me / shopx', 'shopx'],
+  ['Tel: 0 1 2 3 4 5 6 7 8', '4 5'],
+  ['Phone 012/345,678', '345'],
+  ['Call 12 34 56 78', '56 78'],
+  ['Mobile - 12.345.678', '345'],
+  ['Hotline: (012) 345-678', '345'],
+  ['contact 1 2 3 4 5 6 7', '4 5'],
+  ['ទូរស័ព្ទ ១២៣ ៤៥៦ ៧៨', '៤៥៦'],
+  ['លេខ 12 345 678', '345'],
+  ['តេ 012345678', '2345'],
+  ['bel 0612345678', '12345'],
+  ['telefoon: 12 34 56 78', '56 78'],
+  ['Zalo: shopname', 'shopname'],
+  ['Signal = shopname', 'shopname'],
+  ['Viber - shopname', 'shopname'],
+  ['Line: shopid', 'shopid'],
+  ['IG @shopid', 'shopid'],
+  ['Facebook: myshop', 'myshop'],
+  ['+8 5 5 1 2 3 4 5 6 7 8', '3 4 5'],
+  ['+855 (0) 12 345 678', '345'],
+  ['+(855) 12 345 678', '345'],
+  ['+85512345678', '5678'],
+  ['0085512345678', '2345'],
+  ['00 855 12 345 678', '345'],
+  ['+１２３ ４５６ ７８９０', '456'],
+  ['０１２３４５６７８', '4567'],
+  ['012 345 6789', '6789'],
+  ['0 12 345 678', '345'],
+  ['0-12-345-678', '345'],
+  ['0123-4567', '4567'],
+  ['012/345/678', '345'],
+  ['012,345,678', '345'],
+  ['012 345 678 9', '9'],
+  ['(555) 123-4567', '4567'],
+  ['555-123-4567', '4567'],
+  ['555.123.4567', '4567'],
+  ['012&nbsp;345&nbsp;678', '345'],
+  ['&#43;85512345678', '12345'],
+  ['&commat;sellerx', 'sellerx'],
+  ['012\u200b345\u200b678', '345'],
+  ['012\u00a0345\u00a0678', '345'],
+  ['0\u200d12 345 678', '345'],
+  ['<b>012</b> <i>345</i> 678', '345'],
 ]
 for (const [input, gone] of removed) {
   test(`removes ${input}`, () => {
     const out = redact(`Hello ${input} bye`)
     assert.ok(!out.includes(gone), out)
     assert.match(out, /^Hello /)
-    assert.match(out, / bye$|\[removed\]/)
     assert.ok(out.includes('[removed]'), out)
   })
 }
@@ -57,12 +102,57 @@ const kept = [
   'Price 4000 5000 6000 KHR',
   'Follow us on Facebook or ask on Telegram, we reply fast.',
   'Visit our shop in Phnom Penh, open 9 to 5.',
+  '10.00 20.00 30.00',
+  '5.00 10.00 15.00',
+  '00 11 22 33',
+  '40,000 រៀល',
+  '15000៛',
+  '12 345 678 riel',
+  '10x20x30',
+  '2.5 kg',
+  'iPhone 15 Pro Max 256GB',
+  'SKU 20240101',
+  'No. 12345678',
+  'A4 210x297mm',
+  'Price @ $5',
+  'Size 100 200 300',
+  'Facebook ads guide',
+  'Line art poster',
+  'Phone case blue',
+  'Contact lens 100 200 300',
+  'Call of Duty game',
+  'ទូរស័ព្ទ Samsung ថ្មី',
 ]
 for (const k of kept) test(`keeps ${k}`, () => assert.equal(redact(k), k))
 
+test('output keeps original Khmer digits outside contacts', () => {
+  assert.equal(redact('តម្លៃ ១២ ដុល្លារ'), 'តម្លៃ ១២ ដុល្លារ')
+  assert.equal(redact('ទំហំ ៣៦ ៣៧ ៣៨'), 'ទំហំ ៣៦ ៣៧ ៣៨')
+})
+
+const PHONES = [['855', '12', '345', '678'], ['01', '2', '345', '678'], ['012', '345', '678'], ['+855', '97', '123', '4567'], ['555', '123', '4567']]
+const JOINS = [' ', '.', '-', '/', '', '\u00a0']
+for (const g of PHONES) {
+  for (const j of JOINS) {
+    for (const cue of ['', 'Tel: ']) {
+      if (j === '' && g[0] === '555') continue
+      const phone = g.join(j)
+      test(`property: ${cue}${JSON.stringify(phone)}`, () => {
+        const flat = phone.replace(/\D/g, '')
+        const out = redact(`Hi ${cue}${phone} bye`)
+        for (let i = 0; i + 4 <= flat.length; i++) assert.ok(!out.replace(/\D/g, '').includes(flat.slice(i, i + 4)) || !out.includes(flat.slice(i, i + 4)), out)
+        assert.ok(!/\d{4}/.test(out) && !/\d{2,}[ .\/-]\d{3}/.test(out), out)
+      })
+    }
+  }
+}
+
 test('hostile 100k inputs finish quickly', () => {
   const inputs = ['a'.repeat(100_000), '1 '.repeat(50_000), '1.'.repeat(50_000), '<'.repeat(100_000), 'a.'.repeat(50_000), 'a'.repeat(50_000) + ' [at] ', '@'.repeat(100_000), ' '.repeat(100_000) + 'x', 'a@'.repeat(50_000), '('.repeat(100_000), 't.me/'.repeat(20_000)]
-  const t = Date.now()
-  for (const i of inputs) redact(i)
-  assert.ok(Date.now() - t < 2000, `${Date.now() - t}ms`)
+  inputs.push('&#43;'.repeat(20_000), '&amp;'.repeat(20_000), '+'.repeat(100_000), '+ '.repeat(50_000), 'tel '.repeat(25_000), 'tel1 '.repeat(20_000), 'whatsapp: '.repeat(10_000), '0 '.repeat(50_000), '1'.repeat(100_000), 'តេ '.repeat(30_000))
+  for (const i of inputs) {
+    const t = Date.now()
+    redact(i)
+    assert.ok(Date.now() - t < 500, `${i.slice(0, 12)} ${Date.now() - t}ms`)
+  }
 })
