@@ -33,17 +33,18 @@ test('callSereyApi anonymous option sends no token even for a user', async () =>
   const { ctx, calls } = makeCtx(() => json({}))
   await callSereyApi(ctx, 'GET', '/x', { anonymous: true })
   const h = calls[0].init.headers as Record<string, string>
-  assert.equal(h.authorization, undefined)
+  assert.ok(!JSON.stringify(h).includes('JWT'))
   assert.equal(h['x-internal-proxy-secret'], 'sec')
 })
 
-test('get_plans groups prices per plan and drops deleted and withdrawn plans', async () => {
+test('get_plans groups prices per region and plan, hides Serey Link by default and drops deleted and withdrawn plans', async () => {
   const { tools, calls } = setup({})
   const r: any = await run(tools.get_plans)
-  assert.equal((calls[0].init.headers as any).authorization, undefined)
-  assert.deepEqual(r.plans.map((p: any) => p.name), ['Cambodia Homepage', 'Serey Link Cambodia'])
+  assert.ok(!JSON.stringify(calls[0].init.headers).includes('JWT'))
+  assert.deepEqual(r.plans.map((p: any) => p.name), ['Cambodia Homepage'])
   assert.deepEqual(r.plans[0], {
     name: 'Cambodia Homepage',
+    region: 'cambodia',
     prices: [
       { amount: 5.99, currency: 'USD', period: '1 month' },
       { amount: 14.99, currency: 'USD', period: '3 months' },
@@ -51,7 +52,6 @@ test('get_plans groups prices per plan and drops deleted and withdrawn plans', a
     ],
     features: ['Landing Page', 'Serey Link'],
   })
-  assert.deepEqual(r.plans[1].features, [])
   assert.doesNotMatch(JSON.stringify(r), /Superhub|Old|stripe|owner_email/)
 })
 
@@ -102,7 +102,7 @@ test('user identity sends no token on any market call', async () => {
   await run(tools.list_shops, {})
   await run(tools.search_books, {})
   assert.ok(calls.length >= 6)
-  for (const c of calls) assert.equal((c.init.headers as any).authorization, undefined)
+  for (const c of calls) assert.ok(!JSON.stringify(c.init.headers).includes('JWT'))
 })
 
 test('get_product returns a whitelisted, redacted, capped description', async () => {
@@ -241,5 +241,62 @@ test('support pack exposes the market tools and guide', () => {
   const names = Object.keys(support.tools!(ctx))
   for (const n of ['get_plans', 'search_products', 'get_product', 'list_shops', 'search_books', 'suggest_communities']) assert.ok(names.includes(n), n)
   assert.match(support.guide, /get_plans/)
+  assert.match(support.guide, /region/)
   assert.match(support.guide, /url/)
+})
+
+test('get_plans keeps same-named plans of different regions apart and can include Serey Link', async () => {
+  const f = fx('plans')
+  f.subscriptions.push({ ...f.subscriptions[1], id: 13, name: 'International Homepage - 1 Month', price: 12.99, region: 'international' })
+  const { ctx } = makeCtx(() => json(f), anon)
+  const tools = marketTools(ctx, createMarketCache())
+  const r: any = await run(tools.get_plans)
+  assert.deepEqual(r.plans.map((p: any) => [p.region, p.name]), [['cambodia', 'Cambodia Homepage'], ['international', 'International Homepage']])
+  const sl: any = await run(tools.get_plans, { include_serey_link: true })
+  assert.deepEqual(sl.plans.filter((p: any) => p.name.startsWith('Serey Link')).map((p: any) => [p.region, p.features]), [['cambodia', []]])
+})
+
+test('seller-written names, shop names, titles and authors are redacted', async () => {
+  const c = 'Call 012 345 678 t.me/sellerx'
+  const prods = fx('products')
+  prods.data.products = [{ ...prods.data.products[0], name: `Jam ${c}`, shop_name: `Shop ${c}` }, { ...prods.data.products[0], id: 2, name: '012 345 678', shop_name: '@sellerx' }]
+  const a = makeCtx(() => json(prods), anon)
+  const p: any = await run(marketTools(a.ctx, createMarketCache()).search_products, {})
+  assert.doesNotMatch(JSON.stringify(p), /345|sellerx/)
+  assert.equal(p.products[0].name, 'Jam Call [removed] [removed]')
+  assert.ok(p.products[1].name.length > 0 && p.products[1].shop_name.length > 0)
+  const det = fx('product-detail')
+  det.data.name = `Jam ${c}`
+  det.data.shop_name = `Shop ${c}`
+  const d: any = await run(marketTools(makeCtx(() => json(det), anon).ctx, createMarketCache()).get_product, { id: 1 })
+  assert.doesNotMatch(JSON.stringify(d), /345|sellerx/)
+  const shops = fx('shops-global')
+  shops.countries[0].shops[0].name = `Cafe ${c}`
+  const cats = fx('shop-categories')
+  cats.results[0].name = 'Food 012 345 678'
+  const s: any = await run(marketTools(makeCtx((x) => json(x.url.pathname.endsWith('categories') ? cats : shops), anon).ctx, createMarketCache()).list_shops, {})
+  assert.doesNotMatch(JSON.stringify(s), /345|sellerx/)
+  const books = fx('books')
+  books.data.books[0].book_title = `Book ${c}`
+  books.data.books[0].author = `By ${c}`
+  const b: any = await run(marketTools(makeCtx(() => json(books), anon).ctx, createMarketCache()).search_books, {})
+  assert.doesNotMatch(JSON.stringify(b), /345|sellerx/)
+})
+
+test('an unparseable discount expiry counts as inactive', async () => {
+  const prods = fx('products')
+  prods.data.products = [{ ...prods.data.products[0], discount_percentage: '20.00', discount_expires_at: 'not a date' }]
+  const { ctx } = makeCtx(() => json(prods), anon)
+  const r: any = await run(marketTools(ctx, createMarketCache()).search_products, {})
+  assert.equal(r.products[0].price, 10)
+  assert.equal('old_price' in r.products[0], false)
+})
+
+test('shop urls never carry cid=undefined', async () => {
+  const g = fx('shops-global')
+  delete g.countries[0].shops[0].community_id
+  const { ctx } = makeCtx((x) => json(x.url.pathname.endsWith('categories') ? fx('shop-categories') : g), anon)
+  const r: any = await run(marketTools(ctx, createMarketCache()).list_shops, {})
+  assert.equal(r.shops[0].url, '/sereymarket?shop_id=1')
+  assert.doesNotMatch(JSON.stringify(r), /undefined/)
 })

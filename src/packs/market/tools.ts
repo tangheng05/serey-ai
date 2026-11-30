@@ -2,6 +2,7 @@ import { tool } from 'ai'
 import { z } from 'zod'
 import type { ToolContext } from '../types.ts'
 import { callSereyApi } from '../../serey-api/client.ts'
+import { clean } from './redact.ts'
 
 const TTL_MS = 5 * 60 * 1000
 const MAX_ENTRIES = 200
@@ -39,23 +40,12 @@ function priced(x: any, now: number) {
   const list = num(x.price)
   if (!Number.isFinite(list) || list < 0) return undefined
   const pct = num(x.discount_percentage)
-  const expires = x.discount_expires_at ? Date.parse(x.discount_expires_at) : NaN
-  if (pct > 0 && pct <= 100 && !(Number.isFinite(expires) && expires <= now)) {
+  const expires = x.discount_expires_at ? Date.parse(x.discount_expires_at) : Infinity
+  if (pct > 0 && pct <= 100 && expires > now) {
     return { price: round2(Math.max(list * (1 - pct / 100), Math.min(list, 0.01))), old_price: round2(list), discount_percent: pct }
   }
   return { price: round2(list) }
 }
-
-const PHONE = /(?<![\p{L}\p{N}])\+?[\p{Nd}][\p{Nd}\s().-]{5,}[\p{Nd}](?![\p{L}\p{N}])/gu
-const redact = (s: string) =>
-  s
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[removed]')
-    .replace(/(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\/\S*/gi, '[removed]')
-    .replace(/(?<![\p{L}\p{N}_])@[A-Za-z0-9_]{4,}/gu, '[removed]')
-    .replace(PHONE, (m) => ((m.match(/\p{Nd}/gu) ?? []).length >= 7 ? '[removed]' : m))
-    .replace(/\s+/g, ' ')
-    .trim()
 
 const productUrl = (id: number | string, shopId?: unknown) => `/sereymarket/product/${id}${shopId ? `?shop_id=${shopId}` : ''}`
 
@@ -70,21 +60,21 @@ export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) 
   return {
     get_plans: tool({
       description: 'List Serey subscription plans with live prices (USD) and what each includes.',
-      inputSchema: z.object({}),
-      execute: async () => {
+      inputSchema: z.object({ include_serey_link: z.boolean().optional().describe('Also list Serey Link plans; the site hides them by default.') }),
+      execute: async ({ include_serey_link }) => {
         const r = await get(ctx, cache, '/subscription/list-all-subscriptions')
         if (!r.ok) return { error: r.message }
         const days = { day: 1, week: 7, month: 30, year: 365 } as Record<string, number>
-        const groups = new Map<string, { name: string; at: number; prices: { amount: number; currency: string; period: string; d: number }[]; features: string[] }>()
+        const groups = new Map<string, { name: string; region: string; at: number; prices: { amount: number; currency: string; period: string; d: number }[]; features: string[] }>()
         for (const p of (r.data.subscriptions ?? []) as any[]) {
-          if (!p || p.deleted === true || WITHDRAWN_PLAN_TYPES.includes(p.plan_type)) continue
+          if (!p || p.deleted === true || WITHDRAWN_PLAN_TYPES.includes(p.plan_type) || (p.plan_type === 'serey_link' && !include_serey_link)) continue
           const amount = num(p.price)
           const dur = num(p.duration)
           const unit = String(p.duration_type ?? '')
           if (!Number.isFinite(amount) || !Number.isFinite(dur) || !days[unit]) continue
           const key = `${p.region}|${p.plan_type}`
           const d = dur * days[unit]
-          const g = groups.get(key) ?? { name: '', at: Infinity, prices: [], features: [] }
+          const g = groups.get(key) ?? { name: '', region: String(p.region ?? ''), at: Infinity, prices: [], features: [] }
           if (d < g.at) {
             g.at = d
             g.name = String(p.name ?? '').replace(/(\s-)?\s+(\d+\s+(months?|years?|weeks?|days?)|monthly|yearly)$/i, '')
@@ -95,6 +85,7 @@ export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) 
         }
         const plans = [...groups.values()].map((g) => ({
           name: g.name,
+          region: g.region,
           prices: g.prices.sort((a, b) => a.d - b.d).map(({ d: _d, ...x }) => x),
           features: g.features,
         }))
@@ -123,10 +114,10 @@ export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) 
           if (!pr) continue
           products.push({
             id: p.id,
-            name: String(p.name ?? ''),
+            name: clean(p.name, 200, 'Product'),
             ...pr,
             currency: CURRENCY,
-            shop_name: String(p.shop_name ?? ''),
+            shop_name: clean(p.shop_name, 120, 'Shop'),
             image_url: first(p.images),
             url: productUrl(p.id, p.shop_id),
           })
@@ -149,12 +140,12 @@ export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) 
         const noVariants = !Array.isArray(p.variants) || p.variants.length === 0
         return {
           id: p.id,
-          name: String(p.name ?? ''),
-          description: redact(String(p.description ?? '')).slice(0, 600),
+          name: clean(p.name, 200, 'Product'),
+          description: clean(p.description, 600),
           ...pr,
           currency: CURRENCY,
           ...(noVariants && Number.isFinite(qty) ? { in_stock: qty > 0 } : {}),
-          shop_name: String(p.shop_name ?? ''),
+          shop_name: clean(p.shop_name, 120, 'Shop'),
           url: productUrl(p.id, p.shop_id),
         }
       },
@@ -167,7 +158,7 @@ export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) 
         const cats = await get(ctx, cache, '/sereymarket/shop-categories')
         if (!cats.ok) return { error: cats.message }
         const names = new Map<number, string>()
-        for (const c of (cats.data.results ?? []) as any[]) if (c && c.deleted !== true) names.set(Number(c.id), String(c.name ?? ''))
+        for (const c of (cats.data.results ?? []) as any[]) if (c && c.deleted !== true) names.set(Number(c.id), clean(c.name, 80))
         let categoryId: number | undefined
         if (category?.trim()) {
           const want = category.trim().toLowerCase()
@@ -194,10 +185,10 @@ export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) 
           const hours = hoursOf(s)
           shops.push({
             id: s.id,
-            name: String(s.name ?? ''),
+            name: clean(s.name, 120, 'Shop'),
             category: names.get(Number(s.shop_category_id)) ?? '',
             logo_url: first(s.image),
-            url: `/sereymarket?shop_id=${s.id}&cid=${s.community_id}`,
+            url: `/sereymarket?shop_id=${s.id}${s.community_id ? `&cid=${s.community_id}` : ''}`,
             ...(hours ? { hours } : {}),
             ...(typeof s.is_open === 'boolean' ? { open_now: s.is_open } : {}),
           })
@@ -222,8 +213,8 @@ export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) 
           const pr = priced(b, now())
           books.push({
             id: b.id,
-            title: String(b.book_title ?? b.name ?? ''),
-            author: String(b.author ?? ''),
+            title: clean(b.book_title ?? b.name, 200, 'Book'),
+            author: clean(b.author, 120),
             ...(pr ? { price: pr.price } : {}),
             cover_url: first(b.images),
             url: `/sereymarket/product/${b.id}?type=book`,
