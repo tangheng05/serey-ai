@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import type { Lang } from '../packs/types.ts'
 import { chunkMarkdown, type KnowledgeDoc } from './chunk.ts'
 
-type Guide = {
+export type Guide = {
   slug: string
   title: string
   summary?: string
@@ -14,7 +14,7 @@ type Guide = {
   cta?: { label: string; href: string }
 }
 
-function guideToMarkdown(g: Guide): string {
+export function guideToMarkdown(g: Guide): string {
   const out = [`# ${g.title}`]
   if (g.summary) out.push(g.summary)
   for (const s of g.sections ?? []) out.push(`## ${s.heading}\n\n${s.text}`)

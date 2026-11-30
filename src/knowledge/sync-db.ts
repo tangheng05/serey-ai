@@ -1,6 +1,7 @@
 import type { Db } from '../db/client.ts'
 import { chunkHash, chunkHeading, contextualText, type KnowledgeDoc } from './chunk.ts'
 import type { Embedder } from './embedder.ts'
+import { resolveSite } from './site.ts'
 import { loadSources } from './sources.ts'
 import { applyChunkChanges, listChunkHashes, type StoredChunk } from './store.ts'
 import { planSync } from './sync.ts'
@@ -11,14 +12,24 @@ export async function syncKnowledge(opts: {
   knowledgeDir: string
   packsDir: string
   dryRun?: boolean
+  site?: { url: string; fetch?: typeof fetch }
 }): Promise<{ upload: number; remove: number }> {
   const { db, embedder } = opts
-  const sources = await loadSources({ knowledgeDir: opts.knowledgeDir, packsDir: opts.packsDir })
+  let sources = await loadSources({ knowledgeDir: opts.knowledgeDir, packsDir: opts.packsDir })
+  let keepPrefixes: string[] = []
+  if (opts.site) {
+    const site = await resolveSite(db, opts.site.url, opts.site.fetch)
+    const replaced = new Set(site.docs.map((d) => d.fields.source))
+    sources = [...sources.filter((d) => !replaced.has(d.fields.source)), ...site.docs]
+    if (site.source === 'none') keepPrefixes = ['help/', 'faq/']
+  }
   const desired: KnowledgeDoc[] = sources.map((d) => ({
     ...d,
     fields: { ...d.fields, hash: chunkHash(embedder.model, d.fields, d.markdown) },
   }))
-  const existing = (await listChunkHashes(db)).map((r) => ({ id: r.id, name: r.id, hash: r.hash }))
+  const existing = (await listChunkHashes(db))
+    .filter((r) => !keepPrefixes.some((p) => r.id.startsWith(p)))
+    .map((r) => ({ id: r.id, name: r.id, hash: r.hash }))
   const plan = planSync(existing, desired)
   // Edited chunks keep their id, so they are upserted rather than deleted.
   const uploading = new Set(plan.upload.map((d) => d.name))
