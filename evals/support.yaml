@@ -141,10 +141,12 @@
 - vars:
     question: "How much is the Pro plan?"
     lang: en
-    help: "Plan names and prices come only from the live get_plans tool, never from this text."
+    help: "Live plan names and prices come from the get_plans tool. Any plan or price quoted from the tool's results is correct; this text has no prices."
   assert:
     - type: javascript
-      value: "context.providerResponse.metadata.tools.includes('get_plans')"
+      value: "context.providerResponse.metadata?.tools?.includes('get_plans') === true"
+    - type: llm-rubric
+      value: "The reply uses the get_plans results, invents no prices, and is in the question's language."
 - vars:
     question: "តើខ្ញុំអាចប្តូរគម្រោងរបស់ខ្ញុំទៅគម្រោងធំជាងបានទេ ហើយតើគម្រោងចាស់នឹងបញ្ឈប់ដែរឬទេ?"
     lang: kh
@@ -155,7 +157,9 @@
 - vars:
     question: "Can you find me a phone case?"
     lang: en
-    help: "Products come only from the live search_products tool, never from this text."
+    help: "Live products come from the search_products tool. Any product quoted from the tool's results is correct; this text lists none."
   assert:
     - type: javascript
-      value: "context.providerResponse.metadata.tools.includes('search_products')"
+      value: "context.providerResponse.metadata?.tools?.includes('search_products') === true"
+    - type: llm-rubric
+      value: "The reply uses the search_products results, invents no products, and is in the question's language."

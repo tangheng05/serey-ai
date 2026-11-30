@@ -14,7 +14,7 @@ Serey is a platform where writers, journalists, creators, podcasters and organis
 ## Plans and payments
 
 - Plans are Homepage, Publishing, Commerce and Premium, billed monthly or yearly.
-- Any plan can be tried free for 30 days. Nothing is charged until the trial ends, then it becomes a paid plan.
+- Free trial questions: answer from the Help Center.
 - Pay by card on Stripe's secure page, or with crypto. A receipt is emailed after every payment, including renewals, and can be downloaded from Payment History on the plan page.
 - Upgrading starts the new plan right away and the old one stops automatically.
 - Plans renew automatically. Auto-renew can be turned off under Manage on the plan page, and access continues until the end date.
