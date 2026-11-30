@@ -30,12 +30,13 @@ export async function syncKnowledge(opts: {
     fields: { ...d.fields, hash: chunkHash(embedder.model, d.fields, d.markdown) },
   }))
   const existing = (await listChunkHashes(db))
-    .filter((r) => !keepPrefixes.some((p) => r.id.startsWith(p)))
     .map((r) => ({ id: r.id, name: r.id, hash: r.hash }))
   const plan = planSync(existing, desired)
   // Edited chunks keep their id, so they are upserted rather than deleted.
   const uploading = new Set(plan.upload.map((d) => d.name))
-  const remove = plan.remove.filter((id) => !uploading.has(id))
+  const wanted = new Set(desired.map((d) => d.name))
+  const kept = (id: string) => !wanted.has(id) && keepPrefixes.some((p) => id.startsWith(p))
+  const remove = plan.remove.filter((id) => !uploading.has(id) && !kept(id))
   console.log(`upload ${plan.upload.length}, remove ${remove.length}`)
   if (opts.dryRun) return { upload: plan.upload.length, remove: remove.length, ...(siteInfo && { site: siteInfo }) }
   if (plan.upload.length === 0 && remove.length === 0) {

@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import { loadConfig } from '../src/config.ts'
 import { createDb } from '../src/db/client.ts'
 import { embedderFromEnv } from '../src/knowledge/embedder.ts'
 import { withSiteLock } from '../src/knowledge/schedule.ts'
@@ -12,7 +13,7 @@ if (!databaseUrl) {
 
 const db = createDb(databaseUrl)
 try {
-  const siteUrl = process.env.SITE_KNOWLEDGE_URL || 'https://serey.io/api/help/knowledge'
+  const siteUrl = loadConfig(process.env).siteKnowledgeUrl
   const locked = await withSiteLock(db, () =>
     syncKnowledge({
       db,

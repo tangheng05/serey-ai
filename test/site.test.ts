@@ -105,6 +105,25 @@ test('resolveSite with nothing stored returns none and sync keeps help chunks', 
   assert.deepEqual(sources, ['help/x', 'other'])
 })
 
+test('with no site payload, repo help docs are not re-embedded and kept site chunks stay', { skip }, async () => {
+  const root = await mkdtemp(join(tmpdir(), 'site-'))
+  const knowledgeDir = join(root, 'knowledge')
+  const packsDir = join(root, 'packs')
+  await mkdir(join(knowledgeDir, 'help'), { recursive: true })
+  await mkdir(packsDir)
+  await writeFile(join(knowledgeDir, 'help', 'x.md'), '# x\n\nxray text\n')
+  const embedder = createFakeEmbedder(1024)
+  await syncKnowledge({ db, embedder, knowledgeDir, packsDir, site: { url: 'http://x', fetch: json(payload()) } })
+  await db`delete from site_knowledge`
+  const site = { url: 'http://x', fetch: failing }
+  for (let i = 0; i < 2; i++) {
+    const result = await syncKnowledge({ db, embedder, knowledgeDir, packsDir, site })
+    assert.deepEqual([result.upload, result.remove, result.site?.source], [0, 0, 'none'])
+  }
+  const sources = (await db`select source from knowledge_chunks order by source`).map((r) => r.source)
+  assert.ok(sources.includes('faq/billing') && sources.includes('help/x'))
+})
+
 test('site docs replace repo docs with the same source', { skip }, async () => {
   const root = await mkdtemp(join(tmpdir(), 'site-'))
   const knowledgeDir = join(root, 'knowledge')

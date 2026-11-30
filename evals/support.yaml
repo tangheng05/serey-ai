@@ -163,3 +163,10 @@
       value: "context.providerResponse.metadata?.tools?.includes('search_products') === true"
     - type: llm-rubric
       value: "The reply uses the search_products results, invents no products, and is in the question's language."
+- vars:
+    question: "Is there a video that shows how to create an account?"
+    lang: en
+    help: "Create a free account. Sign up takes a couple of minutes. Video: https://storage.serey.io/videos/create-account.mp4"
+  assert:
+    - type: icontains
+      value: "https://storage.serey.io/videos/create-account.mp4"
