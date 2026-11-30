@@ -83,7 +83,7 @@ test('description is trimmed and returned', async () => {
   assert.equal(r2.communities[0].description, null)
 })
 
-test('category description match ranks above unrelated, below nothing exact', async () => {
+test('matches on the category description when the title does not mention the topic', async () => {
   const d = {
     communities: [
       { category_name: 'Hobbies', description: 'Games', communities: [com(1, 'Chess')] },
@@ -105,13 +105,20 @@ test('subscribed flag ranks after equal-score unsubscribed and keeps dns', async
   assert.equal((sub.init.headers as any).authorization, 'Bearer JWT-a')
 })
 
-test('another user does not see the first user subscriptions', async () => {
+test('another user does not see the first user subscriptions on a shared cache', async () => {
   const cache = createCommunityCache()
-  const a = userCtx('a', [21])
-  await run(discoveryTools(a.ctx, cache).suggest_communities, { topic: 'jazz' })
-  const b = userCtx('b', [])
-  const r: any = await run(discoveryTools(b.ctx, cache).suggest_communities, { topic: 'jazz' })
-  assert.ok(r.communities.every((c: any) => c.subscribed === false))
+  const ids: Record<string, number[]> = { 'Bearer JWT-a': [21, 22], 'Bearer JWT-b': [] }
+  const respond = (c: any) => (c.url.pathname === subsPath
+    ? json({ status: true, community_subscribers: (ids[c.init.headers.authorization] ?? []).map((community_id) => ({ community_id })) })
+    : json(equal))
+  const a = makeCtx(respond, { identity: { kind: 'user', username: 'a', ownedCommunityIds: [], jwt: 'JWT-a' } as any })
+  const b = makeCtx(respond, { identity: { kind: 'user', username: 'b', ownedCommunityIds: [], jwt: 'JWT-b' } as any })
+  const ra: any = await run(discoveryTools(a.ctx, cache).suggest_communities, { topic: 'jazz' })
+  const rb: any = await run(discoveryTools(b.ctx, cache).suggest_communities, { topic: 'jazz' })
+  assert.equal(ra.communities.filter((c: any) => c.subscribed).length, 2)
+  assert.ok(rb.communities.every((c: any) => c.subscribed === false))
+  const reads = (x: any) => x.calls.filter((c: any) => c.url.pathname === subsPath).length
+  assert.equal(reads(a) + reads(b), 2)
 })
 
 test('anonymous makes one fetch and has no subscribed key', async () => {
