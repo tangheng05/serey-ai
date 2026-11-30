@@ -96,6 +96,18 @@ const removed: [string, string][] = [
   ['012\u00a0345\u00a0678', '345'],
   ['0\u200d12 345 678', '345'],
   ['<b>012</b> <i>345</i> 678', '345'],
+  ['Call 12 34 56 78', '56 78'],
+  ['Mobile - 12.345.678', '345'],
+  ['telefoon: 12 34 56 78', '56 78'],
+  ['Tel 17.874.356', '874'],
+  ['Tel: 12,874,356', '874'],
+  ['Mobile: 12.874.356', '874'],
+  ['Mobile - 12.874.356', '874'],
+  ['Tel: 10 20 30 40', '20 30'],
+  ['Call 12 874 356', '874'],
+  ['Viber 17.874.356', '874'],
+  ['ទាក់ទង 17.874.356', '874'],
+  ['Bel 100 200 300', '200'],
 ]
 for (const [input, gone] of removed) {
   test(`removes ${input}`, () => {
@@ -149,12 +161,16 @@ const kept = [
   'Line 20 40 60 80 pcs',
   'Contact 1234567 rows',
   'In line 2024 2025 edition',
-  'Bel 100 200 300',
   'Call 3,000,000 riel',
   'Tel 1.200.000 usd',
   'Line art poster',
   'Phone case blue',
   'Contact lens 100 200 300',
+  'Phone price 1,299,000 riel',
+  'Price: 1,299,000 riel',
+  'Phone: $1,200.00',
+  'Phone: 1,200,000៛',
+  'ទូរស័ព្ទ ៣,០០០,០០០៛',
   'Call of Duty game',
   'ទូរស័ព្ទ Samsung ថ្មី',
 ]
@@ -178,6 +194,31 @@ for (const g of PHONES) {
         for (let i = 0; i + 4 <= flat.length; i++) assert.ok(!out.replace(/\D/g, '').includes(flat.slice(i, i + 4)) || !out.includes(flat.slice(i, i + 4)), out)
         assert.ok(!/\d{4}/.test(out) && !/\d{2,}[ .\/-]\d{3}/.test(out), out)
       })
+    }
+  }
+}
+
+const STRONG_CUES = ['Tel', 'Call', 'Viber', 'WhatsApp', 'Bel', 'Hotline', 'ទាក់ទង', 'តេ']
+const ANY_CUES = [...STRONG_CUES, 'Phone', 'Mobile', 'telefoon', 'លេខ', 'Contact']
+const NUMS = ['17874356', '92874356', '77912048', '10200345']
+const GROUPS = [[2, 3, 3], [2, 2, 2, 2]]
+const withCue: [string, string][] = [
+  ...STRONG_CUES.map((c): [string, string] => [c, ' ']),
+  ...ANY_CUES.flatMap((c) => [': ', '= ', ' - '].map((s): [string, string] => [c, s])),
+]
+for (const [cue, sep] of withCue) {
+  for (const num of NUMS) {
+    for (const g of GROUPS) {
+      const parts: string[] = []
+      let at = 0
+      for (const n of g) { parts.push(num.slice(at, at + n)); at += n }
+      for (const j of [' ', '.', '-', ',', '']) {
+        const phone = parts.join(j)
+        test(`property cue: ${cue}${sep}${phone}`, () => {
+          const out = redact(`Hi ${cue}${sep}${phone} bye`)
+          for (let i = 0; i + 4 <= num.length; i++) assert.ok(!out.replace(/\D/g, '').includes(num.slice(i, i + 4)), out)
+        })
+      }
     }
   }
 }

@@ -120,6 +120,7 @@ function cueRanges(m: string, out: Range[]) {
     let skipped = 0
     let colon = false
     while (skipped < 10 && p < m.length && /[\s:：=\-–—.#]/.test(m[p])) { if (/[:：=]/.test(m[p])) colon = true; p++; skipped++ }
+    const hard = strong || colon || /\s[-–—]\s/.test(m.slice(end, p))
     let digits = 0
     let last = -1
     for (let i = p; i < m.length; i++) {
@@ -130,9 +131,9 @@ function cueRanges(m: string, out: Range[]) {
       const run = m.slice(p, last)
       const ds = run.replace(/\D/g, '')
       const shaped = /^[(]?\+/.test(run) || ds.startsWith('00') || ds.startsWith('855') || ds.startsWith('0')
-      const excepted = !shaped && (UNIT.test(m.slice(last)) || THOUSANDS.test(run) || isAscending(run))
+      const excepted = !shaped && (UNIT.test(m.slice(last)) || (!hard && (THOUSANDS.test(run) || isAscending(run))))
       const direct = DIRECT_WEAK.has(word) && /^\s*$/.test(m.slice(end, p)) && digits >= 8 && digits <= 9
-      const ok = strong ? digits >= 8 : colon || shaped || direct
+      const ok = strong ? digits >= 8 : hard || shaped || direct
       if (ok && !excepted) { out.push([p, last]); continue }
     }
     if (CHANNEL_SET.has(word)) {
