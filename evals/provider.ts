@@ -18,14 +18,14 @@ const shared = (() => {
 
 type Options = { model?: (id: string) => LanguageModel }
 
-export async function answer(question: string, lang: Lang, options: Options = {}): Promise<string> {
+export async function run(question: string, lang: Lang, options: Options = {}): Promise<{ text: string; tools: string[] }> {
   const config = loadConfig(process.env)
   const agent = buildAgent(
     { pack: support, identity: { kind: 'anonymous', ip: 'eval' }, lang, page: '/help', conversationId: randomUUID(), owner: 'anon:eval' },
     { config, db: shared.db, embedder: shared.embedder, model: options.model },
   )
-  const { text } = await agent.generate({ prompt: question })
-  return text
+  const { text, steps } = await agent.generate({ prompt: question })
+  return { text, tools: steps.flatMap((s) => s.toolCalls.map((c) => c.toolName)) }
 }
 
 export default class SupportProvider {
@@ -40,7 +40,8 @@ export default class SupportProvider {
   async callApi(prompt: string, context?: { vars?: Record<string, unknown> }) {
     const lang = (context?.vars?.lang as Lang | undefined) ?? 'en'
     try {
-      return { output: await answer(prompt, lang) }
+      const { text, tools } = await run(prompt, lang)
+      return { output: text, metadata: { tools } }
     } catch (err) {
       return { error: err instanceof Error ? err.message : String(err) }
     }

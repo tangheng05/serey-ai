@@ -138,3 +138,24 @@
   assert:
     - type: icontains
       value: "/contact"
+- vars:
+    question: "How much is the Pro plan?"
+    lang: en
+    help: "Plan names and prices come only from the live get_plans tool, never from this text."
+  assert:
+    - type: javascript
+      value: "context.providerResponse.metadata.tools.includes('get_plans')"
+- vars:
+    question: "តើខ្ញុំអាចប្តូរគម្រោងរបស់ខ្ញុំទៅគម្រោងធំជាងបានទេ ហើយតើគម្រោងចាស់នឹងបញ្ឈប់ដែរឬទេ?"
+    lang: kh
+    help: file://../knowledge/help/upgrade-plan.md
+  assert:
+    - type: regex
+      value: "[\\u1780-\\u17FF]{4}"
+- vars:
+    question: "Can you find me a phone case?"
+    lang: en
+    help: "Products come only from the live search_products tool, never from this text."
+  assert:
+    - type: javascript
+      value: "context.providerResponse.metadata.tools.includes('search_products')"
