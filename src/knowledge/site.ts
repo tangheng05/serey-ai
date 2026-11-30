@@ -22,7 +22,7 @@ export async function fetchSitePayload(
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ ok: true; payload: SitePayload } | { ok: false; reason: string }> {
   try {
-    const res = await fetchImpl(url)
+    const res = await fetchImpl(url, { headers: { 'user-agent': 'serey-ai' }, signal: AbortSignal.timeout(15000) })
     if (res.status !== 200) return { ok: false, reason: `status ${res.status}` }
     const body = (await res.json()) as Partial<SitePayload> | null
     if (!body || typeof body.version !== 'string' || !body.version) return { ok: false, reason: 'missing version' }

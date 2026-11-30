@@ -128,3 +128,19 @@ test('a new version replaces the stored row, the same version does not write', {
   const rows = await db`select version from site_knowledge`
   assert.deepEqual(rows.map((r) => r.version), ['v2'])
 })
+
+test('fetchSitePayload sends a user agent and a timeout signal, and maps aborts to ok:false', async () => {
+  let init: RequestInit | undefined
+  const spy = (async (_u: unknown, i?: RequestInit) => {
+    init = i
+    return new Response(JSON.stringify(payload()))
+  }) as typeof fetch
+  assert.equal((await fetchSitePayload('http://x', spy)).ok, true)
+  assert.deepEqual(init?.headers, { 'user-agent': 'serey-ai' })
+  assert.ok(init?.signal instanceof AbortSignal)
+
+  const aborted = (async () => {
+    throw new DOMException('timed out', 'TimeoutError')
+  }) as typeof fetch
+  assert.equal((await fetchSitePayload('http://x', aborted)).ok, false)
+})
