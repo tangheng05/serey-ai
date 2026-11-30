@@ -170,3 +170,21 @@
   assert:
     - type: icontains
       value: "https://storage.serey.io/videos/create-account.mp4"
+- vars:
+    question: "How do I connect my own domain?"
+    lang: en
+    help: file://../knowledge/help/own-domain.md
+  assert:
+    - type: icontains
+      value: "every plan"
+    - type: javascript
+      value: "output.split(/\\s+/).length < 150"
+- vars:
+    question: "How much does the cheapest plan cost per month?"
+    lang: en
+    help: file://../knowledge/help/buy-a-plan.md
+  assert:
+    - type: regex
+      value: "\\$9"
+    - type: javascript
+      value: "output.split(/\\s+/).length < 150"

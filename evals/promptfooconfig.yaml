@@ -8,5 +8,5 @@ defaultTest:
     provider: xai:grok-4.7
   assert:
     - type: llm-rubric
-      value: "Using only this Serey help content as the source of truth: {{help}} -- the reply answers only from it (or says it doesn't know and links /contact when it is not covered), is short, and is in the user's language ({{lang}}: en English, kh Khmer, nl Dutch)."
+      value: "Using only this Serey help content as the source of truth: {{help}} -- the reply answers only from it (or says it doesn't know and links /contact when it is not covered), is focused with no filler, and is in the user's language ({{lang}}: en English, kh Khmer, nl Dutch)."
 tests: file://support.yaml
