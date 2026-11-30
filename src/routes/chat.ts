@@ -15,6 +15,7 @@ import { packs as registeredPacks } from '../packs/index.ts'
 import { pickPack } from '../packs/pick.ts'
 import { claimTurn, conversationExists, finishTurn, loadConversationState } from '../db/conversations.ts'
 import { parseChatRequest } from '../chat/request.ts'
+import { withDraft } from '../chat/draft.ts'
 import { applyApprovals } from '../chat/approvals.ts'
 import { rateLimited, resolveOwner } from '../chat/resolve-owner.ts'
 import { createRateLimiter } from '../rate-limit.ts'
@@ -98,7 +99,7 @@ export function chatRoute(deps: AppDeps): Hono {
 
     let uiMessages: UIMessage[]
     try {
-      uiMessages = await validateUIMessages({ messages: messages.slice(-(HISTORY + 1)), tools: agent.tools })
+      uiMessages = await validateUIMessages({ messages: withDraft(messages.slice(-(HISTORY + 1)), body.draft), tools: agent.tools })
     } catch (err) {
       logError('invalid_messages', err, body.id)
       return c.json({ error: 'invalid_messages' }, 400)

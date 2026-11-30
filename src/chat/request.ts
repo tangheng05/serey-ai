@@ -8,6 +8,12 @@ const userMessage = z
   .object({ id: z.string().min(1).max(100), role: z.literal('user'), parts: z.array(textPart).min(1) })
   .refine((m) => m.parts.reduce((n, p) => n + p.text.length, 0) <= MAX_TEXT, 'message too long')
 
+// Longer drafts are cut, not rejected.
+const draft = z.object({
+  title: z.string().transform((s) => s.slice(0, 300)),
+  text: z.string().transform((s) => s.slice(0, 8000)),
+})
+
 const approvalResponse = z.object({
   id: z.string().min(1).max(200),
   approved: z.boolean(),
@@ -23,6 +29,7 @@ const chatRequest = z
     section: z.string().regex(/^[A-Z_]{1,64}$/).optional(),
     communityId: z.number().int().positive().optional(),
     lang: z.enum(['en', 'kh', 'nl']),
+    draft: draft.optional(),
   })
   .refine((b) => (b.message === undefined) !== (b.approvals === undefined), 'send a message or approvals')
 

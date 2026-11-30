@@ -196,6 +196,23 @@ test('new conversation streams text and is saved with 2 messages', { skip }, asy
   assert.equal(row.pack, 'support')
 })
 
+test('a draft reaches the model but is not saved with the conversation', { skip }, async () => {
+  const model = scriptedModel(textParts('Looks good'))
+  const { post } = setup(model)
+  const id = randomUUID()
+  const res = await post(body(id, 'Review my writing', { page: '/blog/post/new', draft: { title: 'T', text: 'secret draft words' } }), {
+    'x-serey-client-ip': '203.0.113.10',
+  })
+  assert.equal(res.status, 200)
+  await res.text()
+  assert.ok(JSON.stringify(model.doStreamCalls[0].prompt).includes('secret draft words'))
+  const owner = `anon:${createHash('sha256').update('203.0.113.10svc').digest('hex')}`
+  const stored = await loadConversation(db, id, owner)
+  assert.ok(!JSON.stringify(stored).includes('secret draft words'))
+  const [row] = await db`select pack from conversations where id = ${id}`
+  assert.equal(row.pack, 'writing')
+})
+
 const LONG = 'one two three four five six seven eight'
 
 test('smoothing splits one large text delta into several deltas', { skip }, async () => {
