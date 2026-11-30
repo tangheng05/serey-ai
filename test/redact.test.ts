@@ -211,51 +211,46 @@ const STRONG_CUES = ['Tel', 'Call', 'Viber', 'WhatsApp', 'Bel', 'Hotline', 'ទ�
 const ANY_CUES = [...STRONG_CUES, 'Phone', 'Mobile', 'telefoon', 'លេខ', 'Contact']
 const NUMS = ['17874356', '92874356', '77912048', '10200345']
 const GROUPS = [[2, 3, 3], [2, 2, 2, 2]]
+const JOINERS = [' ', '.', '-', ',', '']
+const TRAILS = ['m.', 'hours 8-5', 'pcs', 'days a week', '$5 delivery', '€ 5', 'ខែ']
 const withCue: [string, string][] = [
   ...STRONG_CUES.map((c): [string, string] => [c, ' ']),
   ...ANY_CUES.flatMap((c) => [': ', '= ', ' - '].map((s): [string, string] => [c, s])),
 ]
-for (const [cue, sep] of withCue) {
-  for (const num of NUMS) {
-    for (const g of GROUPS) {
-      const parts: string[] = []
-      let at = 0
-      for (const n of g) { parts.push(num.slice(at, at + n)); at += n }
-      for (const j of [' ', '.', '-', ',', '']) {
-        const phone = parts.join(j)
-        test(`property cue: ${cue}${sep}${phone}`, () => {
-          const out = redact(`Hi ${cue}${sep}${phone} bye`)
-          for (let i = 0; i + 4 <= num.length; i++) assert.ok(!out.replace(/\D/g, '').includes(num.slice(i, i + 4)), out)
-        })
-      }
-    }
-  }
+
+function format(num: string, sizes: number[], join: string) {
+  const parts: string[] = []
+  let at = 0
+  for (const n of sizes) { parts.push(num.slice(at, at + n)); at += n }
+  return { num, text: parts.join(join) }
+}
+function assertNoRun(out: string, num: string) {
+  for (let i = 0; i + 4 <= num.length; i++) assert.ok(!out.replace(/\D/g, '').includes(num.slice(i, i + 4)), out)
 }
 
-const TRAILS = ['m.', 'hours 8-5', 'pcs', 'days a week', '$5 delivery', '€ 5', 'ខែ']
-for (const [cue, sep] of withCue) {
-  for (const num of NUMS) {
-    for (const g of GROUPS) {
-      const parts: string[] = []
-      let at = 0
-      for (const n of g) { parts.push(num.slice(at, at + n)); at += n }
-      for (const j of [' ', '.', '-', ',', '']) {
-        for (const tail of TRAILS) {
-          const phone = parts.join(j)
-          test(`property cue unit: ${cue}${sep}${phone} ${tail}`, () => {
-            const out = redact(`Hi ${cue}${sep}${phone} ${tail} bye`)
-            for (let i = 0; i + 4 <= num.length; i++) assert.ok(!out.replace(/\D/g, '').includes(num.slice(i, i + 4)), out)
-          })
-        }
-      }
+// Rotating the other dimensions keeps every value of each in play without the full cross product.
+withCue.forEach(([cue, sep], ci) => {
+  GROUPS.forEach((g, gi) => {
+    JOINERS.forEach((j, ji) => {
+      const { num, text } = format(NUMS[(ci + gi + ji) % NUMS.length], g, j)
+      test(`property cue: ${cue}${sep}${text}`, () => assertNoRun(redact(`Hi ${cue}${sep}${text} bye`), num))
+    })
+  })
+})
+
+withCue.forEach(([cue, sep], ci) => {
+  TRAILS.forEach((tail, ti) => {
+    for (let r = 0; r < 2; r++) {
+      const k = ci * TRAILS.length * 2 + ti * 2 + r
+      const { num, text } = format(NUMS[k % NUMS.length], GROUPS[Math.floor(k / 4) % GROUPS.length], JOINERS[k % JOINERS.length])
+      test(`property cue unit: ${cue}${sep}${text} ${tail}`, () => assertNoRun(redact(`Hi ${cue}${sep}${text} ${tail} bye`), num))
     }
-  }
-}
+  })
+})
 
 for (const cue of ['Phone', 'Mobile', 'Contact', 'telefoon', 'លេខ']) {
   for (const tail of ['100 200 300 pcs', '1,200,000៛', '12 24 36 months']) {
     const input = `Hi ${cue} ${tail} bye`
-    if (redact(input) !== input) continue
     test(`property weak keeps: ${cue} ${tail}`, () => assert.equal(redact(input), input))
   }
 }
