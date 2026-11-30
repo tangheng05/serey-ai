@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { pickPack } from '../src/packs/pick.ts'
 import { packs as realPacks } from '../src/packs/index.ts'
-import type { Pack } from '../src/packs/types.ts'
+import type { Pack, ToolContext } from '../src/packs/types.ts'
+import { domainActionApproval } from '../src/packs/domains/tools/actions.ts'
 import type { Identity } from '../src/auth/identity.ts'
 
 const text = { en: '', kh: '', nl: '' }
@@ -114,4 +115,43 @@ test('support pack is complete', () => {
   }
   assert.ok(s.chips.length >= 2 && s.chips.length <= 3)
   assert.ok(s.guide.split(/\s+/).length < 700)
+})
+
+const ctxFor = (identity: Identity, page: string) => ({ identity, lang: 'en', page, communityId: 42, conversationId: 'c', owner: 'o' }) as unknown as ToolContext
+const realPick = (pg: string, identity: Identity, section?: string) => pickPack(pg, section, identity, 42, realPacks)
+
+test('owner gets domain tools on any dashboard page', () => {
+  const owner = user([42])
+  const pack = realPick('/social-media-owners/analytics', owner)
+  assert.equal(pack.id, 'domains')
+  const names = Object.keys(pack.tools!(ctxFor(owner, '/social-media-owners/analytics')))
+  for (const n of ['create_domain_order', 'diagnose_custom_domain', 'get_plan_status']) assert.ok(names.includes(n), n)
+  for (const n of Object.keys(domainActionApproval)) assert.equal((pack.toolApproval as Record<string, string>)[n], 'user-approval')
+})
+
+test('a non-owner gets dashboard without domain tools', () => {
+  const manager = user([7])
+  const pack = realPick('/social-media-owners/analytics', manager)
+  assert.equal(pack.id, 'dashboard')
+  assert.ok(!('create_domain_order' in pack.tools!(ctxFor(manager, '/social-media-owners/analytics'))))
+  assert.equal(realPick('/social-media-owners/analytics', anon).id, 'support')
+})
+
+test('owner on community settings gets migration plus domain tools', () => {
+  const owner = user([42])
+  const pack = realPick('/social-media-owners/community-settings', owner)
+  assert.equal(pack.id, 'migration')
+  assert.ok('create_domain_order' in pack.tools!(ctxFor(owner, '/social-media-owners/community-settings')))
+  for (const n of Object.keys(domainActionApproval)) assert.equal((pack.toolApproval as Record<string, string>)[n], 'user-approval')
+  assert.ok(Object.keys(pack.toolApproval!).length > Object.keys(domainActionApproval).length)
+})
+
+test('domains and migration guides stay under the word cap', () => {
+  for (const id of ['domains', 'migration']) {
+    assert.ok(realPacks.find((p) => p.id === id)!.guide.split(/\s+/).length < 700, id)
+  }
+})
+
+test('dashboard guide links the plans for users without a platform', () => {
+  assert.ok(realPacks.find((p) => p.id === 'dashboard')!.guide.includes('/#subscription-plans'))
 })

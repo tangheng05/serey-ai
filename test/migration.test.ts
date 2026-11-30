@@ -5,6 +5,7 @@ import { migration } from '../src/packs/migration/pack.ts'
 import { packs } from '../src/packs/index.ts'
 import { pickPack } from '../src/packs/pick.ts'
 import { MIGRATION_ACTIONS, migrationActionApproval, migrationActionTools, migrationReadTools } from '../src/packs/migration/tools.ts'
+import { domainActionApproval } from '../src/packs/domains/tools/actions.ts'
 import { makeCtx, json } from './support/ctx.ts'
 
 const opts = { toolCallId: 't', messages: [] } as any
@@ -41,14 +42,15 @@ test('pack matches the community settings page and the section, for owners only'
   const pick = (page: string, section?: string, id: any = owner, cid: number | undefined = 42) => pickPack(page, section, id, cid, packs).id
   assert.equal(pick('/social-media-owners/community-settings'), 'migration')
   assert.equal(pick('/social-media-owners', 'SUBSTACK_IMPORT'), 'migration')
-  assert.equal(pick('/social-media-owners'), 'dashboard')
+  assert.equal(pick('/social-media-owners'), 'domains')
+  assert.equal(pick('/social-media-owners', undefined, { ...owner, ownedCommunityIds: [] }), 'dashboard')
   assert.equal(pick('/social-media-owners/community-settings', undefined, { ...owner, ownedCommunityIds: [] }), 'dashboard')
 })
 
 test('every action needs approval', () => {
   assert.deepEqual(Object.keys(setup().act).sort(), [...MIGRATION_ACTIONS].sort())
   for (const n of MIGRATION_ACTIONS) assert.equal((migration.toolApproval as any)[n], 'user-approval')
-  assert.deepEqual(migration.toolApproval, migrationActionApproval)
+  assert.deepEqual(migration.toolApproval, { ...migrationActionApproval, ...domainActionApproval })
 })
 
 test('status, report and email status read the import', async () => {

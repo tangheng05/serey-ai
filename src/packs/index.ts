@@ -5,4 +5,4 @@ import { support } from './support/pack.ts'
 import { writing } from './writing/pack.ts'
 import type { Pack } from './types.ts'
 
-export const packs: Pack[] = [support, dashboard, domains, migration, writing]
+export const packs: Pack[] = [support, domains, dashboard, migration, writing]

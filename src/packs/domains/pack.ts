@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs'
 import type { Pack } from '../types.ts'
+import { dashboard } from '../dashboard/pack.ts'
+import { dashboardTools } from '../dashboard/tools.ts'
 import { domainReadTools } from './tools/read.ts'
 import { domainActionApproval, domainActionTools } from './tools/actions.ts'
 
 // kh and nl copy is machine-written and needs native review.
 export const domains: Pack = {
   id: 'domains',
-  pages: ['/social-media-owners/domains'],
+  pages: ['/social-media-owners'],
   access: 'owner',
   greeting: {
     en: 'Hi! I can help you buy or connect a domain for your platform. What would you like to do?',
@@ -15,8 +17,8 @@ export const domains: Pack = {
   },
   chips: [
     {
-      label: { en: 'Find a domain', kh: 'ស្វែងរកដូមែន', nl: 'Een domein zoeken' },
-      query: { en: 'Help me find a domain for my platform.', kh: 'ជួយខ្ញុំស្វែងរកដូមែនសម្រាប់វេទិការបស់ខ្ញុំ។', nl: 'Help me een domein te vinden voor mijn platform.' },
+      label: { en: 'Get a domain', kh: 'ទទួលបានដូមែន', nl: 'Een domein nemen' },
+      query: { en: 'How do I get a domain for my platform?', kh: 'តើខ្ញុំទទួលបានដូមែនសម្រាប់វេទិការបស់ខ្ញុំយ៉ាងដូចម្តេច?', nl: 'Hoe krijg ik een domein voor mijn platform?' },
     },
     {
       label: { en: 'Connect my own domain', kh: 'ភ្ជាប់ដូមែនរបស់ខ្ញុំ', nl: 'Mijn eigen domein koppelen' },
@@ -27,7 +29,7 @@ export const domains: Pack = {
       query: { en: 'Show my domains and orders.', kh: 'បង្ហាញដូមែន និងការបញ្ជាទិញរបស់ខ្ញុំ។', nl: 'Toon mijn domeinen en bestellingen.' },
     },
   ],
-  guide: readFileSync(new URL('./guide.md', import.meta.url), 'utf8'),
-  tools: (ctx) => ({ ...domainReadTools(ctx), ...domainActionTools(ctx) }),
+  guide: dashboard.guide + '\n' + readFileSync(new URL('./guide.md', import.meta.url), 'utf8'),
+  tools: (ctx) => ({ ...dashboardTools(ctx), ...domainReadTools(ctx), ...domainActionTools(ctx) }),
   toolApproval: domainActionApproval,
 }
