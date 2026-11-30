@@ -20,7 +20,7 @@ type Options = { model?: (id: string) => LanguageModel }
 
 export async function run(question: string, lang: Lang, options: Options = {}): Promise<{ text: string; tools: string[] }> {
   const config = loadConfig(process.env)
-  const agent = buildAgent(
+  const agent = await buildAgent(
     { pack: support, identity: { kind: 'anonymous', ip: 'eval' }, lang, page: '/help', conversationId: randomUUID(), owner: 'anon:eval' },
     { config, db: shared.db, embedder: shared.embedder, model: options.model },
   )

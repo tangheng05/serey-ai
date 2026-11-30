@@ -6,6 +6,7 @@ import type { Identity } from '../auth/identity.ts'
 import type { Lang, Pack, ToolContext } from '../packs/types.ts'
 import { searchKnowledgeTool } from '../tools/search-knowledge.ts'
 import { buildInstructions } from './instructions.ts'
+import { platformFor } from './screens.ts'
 
 export type AgentInput = {
   pack: Pack
@@ -20,7 +21,7 @@ export type AgentInput = {
 
 export const modelId = (pack: Pack, config: Config) => pack.model ?? config.defaultModel
 
-export function buildAgent(input: AgentInput, deps: AppDeps) {
+export async function buildAgent(input: AgentInput, deps: AppDeps) {
   const { pack, identity, lang, page, section, communityId, conversationId, owner } = input
   const { config } = deps
   const id = modelId(pack, config)
@@ -39,11 +40,19 @@ export function buildAgent(input: AgentInput, deps: AppDeps) {
     embedder: deps.embedder,
   }
 
+  const platform = await platformFor(ctx)
   const tools: ToolSet = { search_knowledge: searchKnowledgeTool(ctx), ...pack.tools?.(ctx) }
 
   return new ToolLoopAgent({
     model,
-    instructions: buildInstructions(pack, { lang, page, loggedIn: identity.kind === 'user' }),
+    instructions: buildInstructions(pack, {
+      lang,
+      page,
+      section,
+      loggedIn: identity.kind === 'user',
+      username: identity.kind === 'user' ? identity.username : undefined,
+      platform,
+    }),
     tools,
     toolApproval: pack.toolApproval,
     experimental_toolApprovalSecret: config.toolApprovalSecret,

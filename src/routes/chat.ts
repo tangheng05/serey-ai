@@ -92,7 +92,7 @@ export function chatRoute(deps: AppDeps): Hono {
       return createUIMessageStreamResponse({ stream })
     }
 
-    const agent = buildAgent(
+    const agent = await buildAgent(
       { pack, identity, lang: body.lang, page: body.page, section: body.section, communityId: body.communityId, conversationId: body.id, owner },
       deps,
     )

@@ -7,7 +7,7 @@ const TTL_MS = 10 * 60 * 1000
 const MAX_RESULTS = 6
 
 export type Suggestion = { community_id: number | string; title: string; category: string; dns: string | null; icon_url: string | null }
-export type CommunityCache = { now: () => number; entries: Map<string, { at: number; list: Suggestion[] }> }
+export type CommunityCache = { now: () => number; entries: Map<string, { at: number; list: Suggestion[]; all: Suggestion[] }> }
 
 export const createCommunityCache = (now: () => number = Date.now): CommunityCache => ({ now, entries: new Map() })
 const sharedCache = createCommunityCache()
@@ -15,21 +15,25 @@ const sharedCache = createCommunityCache()
 type RawCommunity = { id: number | string; title?: string; dns?: string | null; icon_url?: string | null; logo_url?: string | null; is_publish?: boolean; deleted?: boolean }
 type RawCategory = { category_name?: string; communities?: RawCommunity[] }
 
-async function loadCommunities(ctx: ToolContext, cache: CommunityCache) {
+// `list` is what to suggest (published, not deleted); `all` also has unpublished platforms.
+export async function loadCommunities(ctx: ToolContext, cache: CommunityCache = sharedCache) {
   const key = ctx.config.sereyApiUrl
   const hit = cache.entries.get(key)
-  if (hit && cache.now() - hit.at < TTL_MS) return { ok: true as const, list: hit.list }
+  if (hit && cache.now() - hit.at < TTL_MS) return { ok: true as const, list: hit.list, all: hit.all }
   const r = await callSereyApi<{ communities?: RawCategory[] }>(ctx, 'GET', '/community/categories/list')
   if (!r.ok) return { ok: false as const, message: r.message }
   const list: Suggestion[] = []
+  const all: Suggestion[] = []
   for (const cat of r.data.communities ?? []) {
     for (const c of cat.communities ?? []) {
-      if (!c.is_publish || c.deleted) continue
-      list.push({ community_id: c.id, title: String(c.title ?? ''), category: String(cat.category_name ?? ''), dns: c.dns ?? null, icon_url: c.icon_url || c.logo_url || null })
+      if (c.deleted) continue
+      const s = { community_id: c.id, title: String(c.title ?? ''), category: String(cat.category_name ?? ''), dns: c.dns ?? null, icon_url: c.icon_url || c.logo_url || null }
+      all.push(s)
+      if (c.is_publish) list.push(s)
     }
   }
-  cache.entries.set(key, { at: cache.now(), list })
-  return { ok: true as const, list }
+  cache.entries.set(key, { at: cache.now(), list, all })
+  return { ok: true as const, list, all }
 }
 
 const tokens = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
