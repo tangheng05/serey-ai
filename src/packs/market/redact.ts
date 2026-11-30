@@ -12,13 +12,22 @@ const TG_SCHEME = /(?<![\w.-])tg:\/\/\S*/giu
 const CHANNEL_URL = new RegExp(`(?<![\\w.-])(?:https?:\\/\\/)?(?:[\\w-]+\\.)*(?:${HOSTS})(?![\\w-])(?:\\s*\\/\\s*\\S+|\\S*)`, 'giu')
 const HANDLE = /(?<![\p{L}\p{N}_])@[\p{L}\p{N}_.]{3,}/gu
 
-const CHANNEL = ['whatsapp', 'telegram', 'tg', 'viber', 'zalo', 'signal', 'line', 'insta', 'instagram', 'ig', 'facebook', 'fb', 'messenger', 'tiktok', 'wechat', 'skype', 'តេឡេក្រាម']
-const PLAIN = ['tel', 'telephone', 'phone', 'call', 'mobile', 'hotline', 'contact', 'bel', 'telefoon', 'mobiel', 'app', 'ទូរស័ព្ទ', 'ទាក់ទង', 'លេខ', 'តេ']
-const CHANNEL_SET = new Set(CHANNEL.map((c) => c.normalize('NFKC')))
+const sp = (c: string) => c.split(' ').join('\\s+')
+const STRONG = ['call us', 'contact us', 'contact number', 'phone number', 'tel no', 'telefoonnummer', 'hotline', 'whatsapp', 'telegram', 'tg', 'viber', 'zalo', 'wechat', 'tel', 'call', 'bel', 'ទាក់ទង(?:តាម)?(?:លេខ)?', 'លេខទូរស័ព្ទ', 'ទូរស័ព្ទលេខ', 'តេឡេក្រាម', 'តេ']
+const WEAK = ['phone', 'mobile', 'app', 'line', 'signal', 'contact', 'mobiel', 'telefoon', 'telephone', 'insta', 'instagram', 'ig', 'facebook', 'fb', 'messenger', 'tiktok', 'skype', 'ទូរស័ព្ទ', 'លេខ']
+const CHANNEL_SET = new Set(['whatsapp', 'telegram', 'tg', 'viber', 'zalo', 'signal', 'line', 'insta', 'instagram', 'ig', 'facebook', 'fb', 'messenger', 'tiktok', 'wechat', 'skype', 'តេឡេក្រាម'])
+const DIRECT_WEAK = new Set(['phone', 'mobile', 'ទូរស័ព្ទ'])
+const khmer = (c: string) => /[^\x00-\x7f]/.test(c)
+const cueAlt = (list: string[], test: (c: string) => boolean) =>
+  list.filter(test).sort((x, y) => y.length - x.length).map((c) => sp(c.normalize('NFKC'))).join('|')
 const CUE = new RegExp(
-  `(?<![\\p{L}\\p{N}])(${[...CHANNEL, ...PLAIN].filter((c) => /^[a-z]+$/.test(c)).join('|')})(?![\\p{L}])|(${[...CHANNEL, ...PLAIN].filter((c) => !/^[a-z]+$/.test(c)).map((c) => c.normalize('NFKC')).join('|')})(?![\\p{L}\\p{M}])`,
+  `(?<![\\p{L}\\p{N}])(${cueAlt([...STRONG, ...WEAK], (c) => !khmer(c))})(?![\\p{L}])|(${cueAlt([...STRONG, ...WEAK], khmer)})(?![\\p{L}\\p{M}])`,
   'giu',
 )
+const STRONG_RE = new RegExp(`^(?:${[...STRONG].map((c) => sp(c.normalize('NFKC'))).join('|')})$`, 'iu')
+const UNIT = /^ {0,2}(?:[៛$€%]|(?:riel|khr|usd|eur|euro|dollars?|pcs?|pieces?|items?|rows?|sets?|cm|mm|km|m|kg|mg|g|ml|l|mb|gb|kb|tb|months?|hours?|hrs?|days?|weeks?|years?|yrs?|mins?|minutes?|w|v|kw|mah)(?![\p{L}])|(?:រៀល|ខែ|ថ្ងៃ|ម៉ោង|ឆ្នាំ|ដុល្លារ|គីឡូ|នាក់|ក្បាល)(?![\p{L}\p{M}]))/iu
+const THOUSANDS = /^[1-9]\d{0,2}(?:[,.]\d{3})+$/
+const ID_ONLY = /(?<![\p{L}\p{N}])id\s*[:=：]\s*(?=[\p{L}\p{N}_.]*[\p{N}_.])[\p{L}\p{N}_.]{3,}/giu
 const HANDLE_AFTER = /\s*(?::|：|=|@|[–—]|(?<=\s)-(?=\s))\s*@?[\p{L}\p{N}_.]{2,}/uy
 const NUMBER_RUN = /(?<![+(\p{N}])[+(]*\p{Nd}+(?:[\s().,/-]+\p{Nd}+)*/gu
 
@@ -36,8 +45,14 @@ const decodeEntities = (s: string) =>
 const khmerToAscii = (s: string) => s.replace(/[០-៩]/g, (d) => String(d.charCodeAt(0) - 0x17e0))
 
 function normalize(input: string) {
-  return decodeEntities(input.normalize('NFKC'))
-    .replace(/<[^<>]*>/g, ' ')
+  let t = input.normalize('NFKC')
+  for (let i = 0; i < 3; i++) {
+    const d = decodeEntities(t)
+    if (d === t) break
+    t = d
+  }
+  return t
+    .replace(/<\/?[a-z][^<>]*>|<!--[^<>]*-->/gi, ' ')
     .replace(/(?!​)\p{Cf}/gu, '')
     .replace(/(?<=\p{Nd})​+(?=\p{Nd})/gu, '')
     .replace(/\s+/g, ' ')
@@ -91,25 +106,48 @@ function phoneRanges(m: string, out: Range[]) {
   }
 }
 
+function isAscending(run: string) {
+  const g = run.match(/\d+/g) ?? []
+  return g.length >= 3 && g.every((x) => x.length <= 3 && x.length === g[0]?.length) && g.every((x, i) => i === 0 || Number(x) > Number(g[i - 1] ?? 0))
+}
+
 function cueRanges(m: string, out: Range[]) {
   for (const c of m.matchAll(CUE)) {
-    const word = (c[1] ?? c[2]).normalize('NFKC').toLowerCase()
-    let p = c.index! + c[0].length
+    const word = (c[1] ?? c[2] ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ')
+    const end = c.index! + c[0].length
+    const strong = STRONG_RE.test(word)
+    let p = end
     let skipped = 0
-    while (skipped < 10 && p < m.length && /[\s:：=\-–—.#]/.test(m[p])) { p++; skipped++ }
+    let colon = false
+    while (skipped < 10 && p < m.length && /[\s:：=\-–—.#]/.test(m[p])) { if (/[:：=]/.test(m[p])) colon = true; p++; skipped++ }
     let digits = 0
     let last = -1
     for (let i = p; i < m.length; i++) {
       const ch = m[i]
       if (D.test(ch)) { digits++; last = i + 1 } else if (!(i === p ? /[+(]/ : /[\s.,/()+-]/).test(ch)) break
     }
-    if (digits >= 6) { out.push([p, last]); continue }
+    if (last > 0 && digits >= 7) {
+      const run = m.slice(p, last)
+      const ds = run.replace(/\D/g, '')
+      const shaped = /^[(]?\+/.test(run) || ds.startsWith('00') || ds.startsWith('855') || ds.startsWith('0')
+      const excepted = !shaped && (UNIT.test(m.slice(last)) || THOUSANDS.test(run) || isAscending(run))
+      const direct = DIRECT_WEAK.has(word) && /^\s*$/.test(m.slice(end, p)) && digits >= 8 && digits <= 9
+      const ok = strong ? digits >= 8 : colon || shaped || direct
+      if (ok && !excepted) { out.push([p, last]); continue }
+    }
     if (CHANNEL_SET.has(word)) {
-      HANDLE_AFTER.lastIndex = c.index! + c[0].length
+      const after = /^\s+id(?![\p{L}])/iu.exec(m.slice(end, end + 8))
+      const at = end + (after ? after[0].length : 0)
+      HANDLE_AFTER.lastIndex = at
       const h = HANDLE_AFTER.exec(m)
-      if (h) out.push([c.index! + c[0].length, c.index! + c[0].length + h[0].length])
+      if (h) { out.push([at, at + h[0].length]); continue }
+      if (after) {
+        const t = /^\s+([\p{L}\p{N}_.]{3,})/u.exec(m.slice(at, at + 80))
+        if (t && /[\p{N}_.]/u.test(t[1])) out.push([at, at + t[0].length])
+      }
     }
   }
+  for (const x of m.matchAll(ID_ONLY)) out.push([x.index!, x.index! + x[0].length])
 }
 
 export function redact(input: string): string {
