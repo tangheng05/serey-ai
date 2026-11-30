@@ -1,6 +1,6 @@
 # Live site knowledge: Help Center, FAQ, plans and marketplace
 
-Approved approach chosen with the owner on 30 Nov 2026.
+Design approved by the owner on 30 Nov 2026. New how-to guides go into the site Help Center as drafts the owner reviews.
 
 ## Why
 
