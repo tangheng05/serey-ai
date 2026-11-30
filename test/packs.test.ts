@@ -155,3 +155,7 @@ test('domains and migration guides stay under the word cap', () => {
 test('dashboard guide links the plans for users without a platform', () => {
   assert.ok(realPacks.find((p) => p.id === 'dashboard')!.guide.includes('/#subscription-plans'))
 })
+
+test('domains guide does not claim it cannot change the platform', () => {
+  assert.ok(!realPacks.find((p) => p.id === 'domains')!.guide.includes('cannot see or change the platform'))
+})

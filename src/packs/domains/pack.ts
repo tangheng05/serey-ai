@@ -17,8 +17,8 @@ export const domains: Pack = {
   },
   chips: [
     {
-      label: { en: 'Get a domain', kh: 'ទទួលបានដូមែន', nl: 'Een domein nemen' },
-      query: { en: 'How do I get a domain for my platform?', kh: 'តើខ្ញុំទទួលបានដូមែនសម្រាប់វេទិការបស់ខ្ញុំយ៉ាងដូចម្តេច?', nl: 'Hoe krijg ik een domein voor mijn platform?' },
+      label: { en: 'Find a domain', kh: 'ស្វែងរកដូមែន', nl: 'Een domein zoeken' },
+      query: { en: 'Help me find a domain for my platform.', kh: 'ជួយខ្ញុំស្វែងរកដូមែនសម្រាប់វេទិការបស់ខ្ញុំ។', nl: 'Help me een domein te vinden voor mijn platform.' },
     },
     {
       label: { en: 'Connect my own domain', kh: 'ភ្ជាប់ដូមែនរបស់ខ្ញុំ', nl: 'Mijn eigen domein koppelen' },
