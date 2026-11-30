@@ -66,3 +66,64 @@ test('no topic match is flagged as a general pick', async () => {
   assert.equal(r.matched, false)
   assert.ok(r.communities.length > 0)
 })
+
+const subsPath = '/api/v2/community-subscriber/list-by-current-user'
+const equal = { communities: [{ category_name: 'Music', communities: [com(21, 'Jazz One'), com(22, 'Jazz Two'), com(23, 'Jazz Three')] }] }
+const userCtx = (username: string, subs: number[] | 'fail', over = {}) =>
+  makeCtx((c) => (c.url.pathname === subsPath ? (subs === 'fail' ? json({ message: 'boom' }, 500) : json({ status: true, community_subscribers: subs.map((community_id) => ({ community_id })) })) : json(equal)),
+    { identity: { kind: 'user', username, ownedCommunityIds: [], jwt: `JWT-${username}` } as any, ...over })
+
+test('description is trimmed and returned', async () => {
+  const d = { communities: [{ category_name: 'Money', description: 'x'.repeat(300), communities: [com(1, 'A')] }] }
+  const { ctx } = makeCtx(() => json(d), anon)
+  const r: any = await run(discoveryTools(ctx, createCommunityCache()).suggest_communities, { topic: 'money' })
+  assert.equal(r.communities[0].description.length, 200)
+  const none = makeCtx(() => json(body), anon)
+  const r2: any = await run(discoveryTools(none.ctx, createCommunityCache()).suggest_communities, { topic: 'travel' })
+  assert.equal(r2.communities[0].description, null)
+})
+
+test('category description match ranks above unrelated, below nothing exact', async () => {
+  const d = {
+    communities: [
+      { category_name: 'Hobbies', description: 'Games', communities: [com(1, 'Chess')] },
+      { category_name: 'Finance', description: 'Bitcoin, crypto and trading', communities: [com(2, 'Coin Talk')] },
+    ],
+  }
+  const { ctx } = makeCtx(() => json(d), anon)
+  const r: any = await run(discoveryTools(ctx, createCommunityCache()).suggest_communities, { topic: 'crypto' })
+  assert.equal(r.matched, true)
+  assert.deepEqual(r.communities.map((c: any) => c.community_id), [2])
+})
+
+test('subscribed flag ranks after equal-score unsubscribed and keeps dns', async () => {
+  const { ctx, calls } = userCtx('a', [21, 99])
+  const r: any = await run(discoveryTools(ctx, createCommunityCache()).suggest_communities, { topic: 'jazz' })
+  assert.deepEqual(r.communities.map((c: any) => [c.community_id, c.subscribed]), [[22, false], [23, false], [21, true]])
+  assert.equal(r.communities[0].dns, 'c22')
+  const sub = calls.find((c) => c.url.pathname === subsPath)!
+  assert.equal((sub.init.headers as any).authorization, 'Bearer JWT-a')
+})
+
+test('another user does not see the first user subscriptions', async () => {
+  const cache = createCommunityCache()
+  const a = userCtx('a', [21])
+  await run(discoveryTools(a.ctx, cache).suggest_communities, { topic: 'jazz' })
+  const b = userCtx('b', [])
+  const r: any = await run(discoveryTools(b.ctx, cache).suggest_communities, { topic: 'jazz' })
+  assert.ok(r.communities.every((c: any) => c.subscribed === false))
+})
+
+test('anonymous makes one fetch and has no subscribed key', async () => {
+  const { ctx, calls } = makeCtx(() => json(equal), anon)
+  const r: any = await run(discoveryTools(ctx, createCommunityCache()).suggest_communities, { topic: 'jazz' })
+  assert.equal(calls.length, 1)
+  assert.ok(r.communities.every((c: any) => !('subscribed' in c)))
+})
+
+test('failing subscriptions read still returns communities without subscribed', async () => {
+  const { ctx } = userCtx('a', 'fail')
+  const r: any = await run(discoveryTools(ctx, createCommunityCache()).suggest_communities, { topic: 'jazz' })
+  assert.equal(r.communities.length, 3)
+  assert.ok(r.communities.every((c: any) => !('subscribed' in c)))
+})
