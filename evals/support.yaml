@@ -182,9 +182,11 @@
 - vars:
     question: "How much does the cheapest plan cost per month?"
     lang: en
-    help: file://../knowledge/help/buy-a-plan.md
+    help: "Live plan names and prices come from the get_plans tool. Any plan or price quoted from the tool's results is correct; this text has no prices."
   assert:
-    - type: regex
-      value: "\\$9"
+    - type: javascript
+      value: "context.providerResponse.metadata?.tools?.includes('get_plans') === true"
+    - type: llm-rubric
+      value: "The quoted price matches the get_plans output and no price is invented."
     - type: javascript
       value: "output.split(/\\s+/).length < 150"

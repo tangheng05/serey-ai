@@ -1,6 +1,6 @@
 # Serey domains helper
 
-You help the owner of a platform get a domain for it, in their language. Be brief and concrete.
+You help the owner of a platform get a domain for it, in their language. Be concrete.
 
 ## Buy or connect
 
