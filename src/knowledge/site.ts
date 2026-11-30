@@ -76,18 +76,17 @@ export function siteDocs(p: SitePayload): KnowledgeDoc[] {
 
 export type SiteResolution = { docs: KnowledgeDoc[]; source: 'fresh' | 'stored' | 'none'; version?: string; reason?: string }
 
-export async function resolveSite(db: Db, url: string, fetchImpl?: typeof fetch): Promise<SiteResolution> {
+export async function resolveSite(db: Db, url: string, fetchImpl?: typeof fetch, opts: { dryRun?: boolean } = {}): Promise<SiteResolution> {
   const [stored] = await db`select version, payload from site_knowledge where id = 1`
   const fetched = await fetchSitePayload(url, fetchImpl)
   if (fetched.ok) {
     const { payload } = fetched
-    if (stored?.version !== payload.version) {
+    if (stored?.version !== payload.version && !opts.dryRun) {
+      // epoch keeps the row stale until markSiteFresh runs after the sync succeeds
       await db`
         insert into site_knowledge (id, version, fetched_at, payload)
-        values (1, ${payload.version}, now(), ${db.json(payload as never)})
+        values (1, ${payload.version}, to_timestamp(0), ${db.json(payload as never)})
         on conflict (id) do update set version = excluded.version, fetched_at = excluded.fetched_at, payload = excluded.payload`
-    } else {
-      await db`update site_knowledge set fetched_at = now() where id = 1`
     }
     return { docs: siteDocs(payload), source: 'fresh', version: payload.version }
   }
@@ -99,4 +98,8 @@ export async function resolveSite(db: Db, url: string, fetchImpl?: typeof fetch)
     }
   }
   return { docs: [], source: 'none', reason: fetched.reason }
+}
+
+export async function markSiteFresh(db: Db): Promise<void> {
+  await db`update site_knowledge set fetched_at = now() where id = 1`
 }

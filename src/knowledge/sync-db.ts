@@ -1,7 +1,7 @@
 import type { Db } from '../db/client.ts'
 import { chunkHash, chunkHeading, contextualText, type KnowledgeDoc } from './chunk.ts'
 import type { Embedder } from './embedder.ts'
-import { resolveSite, type SiteResolution } from './site.ts'
+import { markSiteFresh, resolveSite, type SiteResolution } from './site.ts'
 import { loadSources } from './sources.ts'
 import { applyChunkChanges, listChunkHashes, type StoredChunk } from './store.ts'
 import { planSync } from './sync.ts'
@@ -19,7 +19,7 @@ export async function syncKnowledge(opts: {
   let keepPrefixes: string[] = []
   let siteInfo: Pick<SiteResolution, 'source' | 'version' | 'reason'> | undefined
   if (opts.site) {
-    const site = await resolveSite(db, opts.site.url, opts.site.fetch)
+    const site = await resolveSite(db, opts.site.url, opts.site.fetch, { dryRun: opts.dryRun })
     const replaced = new Set(site.docs.map((d) => d.fields.source))
     sources = [...sources.filter((d) => !replaced.has(d.fields.source)), ...site.docs]
     siteInfo = { source: site.source, version: site.version, reason: site.reason }
@@ -38,7 +38,10 @@ export async function syncKnowledge(opts: {
   const remove = plan.remove.filter((id) => !uploading.has(id))
   console.log(`upload ${plan.upload.length}, remove ${remove.length}`)
   if (opts.dryRun) return { upload: plan.upload.length, remove: remove.length, ...(siteInfo && { site: siteInfo }) }
-  if (plan.upload.length === 0 && remove.length === 0) return { upload: 0, remove: 0, ...(siteInfo && { site: siteInfo }) }
+  if (plan.upload.length === 0 && remove.length === 0) {
+    if (siteInfo?.source === 'fresh') await markSiteFresh(db)
+    return { upload: 0, remove: 0, ...(siteInfo && { site: siteInfo }) }
+  }
 
   const vectors = await embedder.embedDocs(plan.upload.map((d) => contextualText(d.fields.title, d.markdown)))
   const upserts: StoredChunk[] = plan.upload.map((d, i) => ({
@@ -54,5 +57,6 @@ export async function syncKnowledge(opts: {
     embedding: vectors[i]!,
   }))
   await applyChunkChanges(db, upserts, remove)
+  if (siteInfo?.source === 'fresh') await markSiteFresh(db)
   return { upload: upserts.length, remove: remove.length, ...(siteInfo && { site: siteInfo }) }
 }

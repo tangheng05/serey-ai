@@ -118,18 +118,40 @@ test('site docs replace repo docs with the same source', { skip }, async () => {
   assert.deepEqual(rows.map((r) => r.title), ['Create a free account'])
 })
 
-test('a new version replaces the stored row, the same version only touches fetched_at', { skip }, async () => {
+test('a new version replaces the stored row as stale, the same version leaves it untouched', { skip }, async () => {
   await resolveSite(db, 'http://x', json(payload('v1')))
-  await db`update site_knowledge set fetched_at = now() - interval '2 days'`
   const [a] = await db`select fetched_at, version, payload from site_knowledge`
-  await resolveSite(db, 'http://x', json(payload('v1')))
+  assert.equal(new Date(a!.fetched_at).getTime(), 0)
+  await db`update site_knowledge set fetched_at = now()`
   const [b] = await db`select fetched_at, version, payload from site_knowledge`
-  assert.ok(b!.fetched_at > a!.fetched_at)
-  assert.equal(b!.version, a!.version)
-  assert.deepEqual(b!.payload, a!.payload)
+  await resolveSite(db, 'http://x', json(payload('v1')))
+  const [c] = await db`select fetched_at, version, payload from site_knowledge`
+  assert.deepEqual(c, b)
   await resolveSite(db, 'http://x', json(payload('v2')))
-  const rows = await db`select version from site_knowledge`
+  const rows = await db`select version, fetched_at from site_knowledge`
   assert.deepEqual(rows.map((r) => r.version), ['v2'])
+  assert.equal(new Date(rows[0]!.fetched_at).getTime(), 0)
+})
+
+test('a dry run writes nothing', { skip }, async () => {
+  const root = await mkdtemp(join(tmpdir(), 'site-'))
+  const knowledgeDir = join(root, 'knowledge')
+  const packsDir = join(root, 'packs')
+  await mkdir(knowledgeDir)
+  await mkdir(packsDir)
+  const embedder = createFakeEmbedder(1024)
+  const snap = async () => ({
+    site: [...(await db`select version, fetched_at, payload from site_knowledge`)],
+    chunks: [...(await db`select id, hash from knowledge_chunks order by id`)],
+  })
+  await syncKnowledge({ db, embedder, knowledgeDir, packsDir, dryRun: true, site: { url: 'http://x', fetch: json(payload('v1')) } })
+  assert.deepEqual(await snap(), { site: [], chunks: [] })
+
+  await syncKnowledge({ db, embedder, knowledgeDir, packsDir, site: { url: 'http://x', fetch: json(payload('v1')) } })
+  const before = await snap()
+  const r = await syncKnowledge({ db, embedder, knowledgeDir, packsDir, dryRun: true, site: { url: 'http://x', fetch: json(payload('v2')) } })
+  assert.equal(r.site?.version, 'v2')
+  assert.deepEqual(await snap(), before)
 })
 
 test('fetchSitePayload rejects malformed guides and faq', async () => {

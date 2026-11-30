@@ -165,3 +165,60 @@ test('a fetch failure logs site_knowledge_failed even when the stored payload is
   const failed = cap.lines.find((l) => l.includes('site_knowledge_failed'))!
   assert.equal(JSON.parse(failed).reason, 'offline')
 })
+
+test('a failed embed leaves the row stale so the next start retries', { skip }, async () => {
+  const { opts, calls } = await setup()
+  const embedder: Embedder = { ...createFakeEmbedder(1024), embedDocs: async () => { throw new Error('boom') } }
+  const quiet = capture()
+  try {
+    const a = scheduleSiteSync({ ...opts, embedder })
+    await a.ready
+    a.stop()
+    const [row] = await db`select fetched_at from site_knowledge`
+    assert.equal(new Date(row!.fetched_at).getTime(), 0)
+    const b = scheduleSiteSync({ ...opts, embedder })
+    await b.ready
+    b.stop()
+  } finally {
+    quiet.restore()
+  }
+  assert.equal(calls(), 2)
+
+  const ok = scheduleSiteSync(opts)
+  await ok.ready
+  ok.stop()
+  assert.equal(calls(), 3)
+  const [fresh] = await db`select fetched_at from site_knowledge`
+  assert.ok(Date.now() - new Date(fresh!.fetched_at).getTime() < 60000)
+})
+
+test('a failed embed on a new version with an older row stays stale', { skip }, async () => {
+  const { opts, calls } = await setup()
+  const old = { ...payload, version: 'v0' }
+  await db`insert into site_knowledge (id, version, fetched_at, payload) values (1, 'v0', now() - interval '25 hours', ${db.json(old as never)})`
+  const embedder: Embedder = { ...createFakeEmbedder(1024), embedDocs: async () => { throw new Error('boom') } }
+  const quiet = capture()
+  try {
+    const a = scheduleSiteSync({ ...opts, embedder })
+    await a.ready
+    a.stop()
+  } finally {
+    quiet.restore()
+  }
+  const b = scheduleSiteSync({ ...opts, embedder })
+  quiet.restore()
+  await b.ready
+  b.stop()
+  assert.equal(calls(), 2)
+})
+
+test('a successful sync with no chunk changes makes the row fresh', { skip }, async () => {
+  const { opts } = await setup()
+  const a = scheduleSiteSync(opts)
+  await a.ready
+  a.stop()
+  await db`update site_knowledge set fetched_at = now() - interval '2 days'`
+  await a.runNow()
+  const [row] = await db`select fetched_at from site_knowledge`
+  assert.ok(Date.now() - new Date(row!.fetched_at).getTime() < 60000)
+})
