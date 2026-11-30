@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import type { Pack } from '../types.ts'
 import { discoveryTools } from '../discovery/tools.ts'
 import { marketTools } from '../market/tools.ts'
+import { handoffTools } from './handoff.ts'
 
 export const support: Pack = {
   id: 'support',
@@ -27,5 +28,5 @@ export const support: Pack = {
     },
   ],
   guide: readFileSync(new URL('./guide.md', import.meta.url), 'utf8') + readFileSync(new URL('../discovery/guide.md', import.meta.url), 'utf8') + readFileSync(new URL('../market/guide.md', import.meta.url), 'utf8'),
-  tools: (ctx) => ({ ...discoveryTools(ctx), ...marketTools(ctx) }),
+  tools: (ctx) => ({ ...discoveryTools(ctx), ...marketTools(ctx), ...handoffTools(ctx) }),
 }
