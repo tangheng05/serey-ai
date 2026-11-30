@@ -20,11 +20,11 @@ export function buildInstructions(pack: Pack, ctx: Ctx): string {
   const screen = describeScreen(ctx.page, ctx.section) ?? ctx.page
   const parts = [`language=${ctx.lang}`, `page=${clean(ctx.page, 200)}`, `screen=${clean(screen, 200)}`, `logged_in=${ctx.loggedIn}`]
   const user = ctx.loggedIn && ctx.username ? ctx.username.replace(/[^\w.-]/g, '').slice(0, 64) : ''
-  if (user) parts.push(`user=${user}`)
+  if (user) parts.push(`user=${JSON.stringify(user)}`)
   const title = ctx.platform && clean(ctx.platform.title, 80)
   if (ctx.platform && title) {
     const dns = ctx.platform.dns && clean(ctx.platform.dns, 253)
-    parts.push(`platform=${title}${dns ? ` (${dns})` : ''}`)
+    parts.push(`platform=${JSON.stringify(title)}${dns ? ` dns=${JSON.stringify(dns)}` : ''}`)
   }
   return `${coreRules}\n\n## Section guide\n${pack.guide}\n\nContext: ${parts.join('; ')}`
 }

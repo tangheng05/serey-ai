@@ -16,12 +16,12 @@ const shared = (() => {
   }
 })()
 
-type Options = { model?: (id: string) => LanguageModel }
+type Options = { model?: (id: string) => LanguageModel; signedIn?: boolean }
 
 export async function run(question: string, lang: Lang, options: Options = {}): Promise<{ text: string; tools: string[] }> {
   const config = loadConfig(process.env)
   const agent = await buildAgent(
-    { pack: support, identity: { kind: 'anonymous', ip: 'eval' }, lang, page: '/help', conversationId: randomUUID(), owner: 'anon:eval' },
+    { pack: support, identity: options.signedIn ? { kind: 'user', username: 'eval', ownedCommunityIds: [1], jwt: 'eval' } : { kind: 'anonymous', ip: 'eval' }, lang, page: options.signedIn ? '/' : '/help', communityId: options.signedIn ? 1 : undefined, conversationId: randomUUID(), owner: 'anon:eval' },
     { config, db: shared.db, embedder: shared.embedder, model: options.model },
   )
   const { text, steps } = await agent.generate({ prompt: question })
@@ -40,7 +40,7 @@ export default class SupportProvider {
   async callApi(prompt: string, context?: { vars?: Record<string, unknown> }) {
     const lang = (context?.vars?.lang as Lang | undefined) ?? 'en'
     try {
-      const { text, tools } = await run(prompt, lang)
+      const { text, tools } = await run(prompt, lang, { signedIn: context?.vars?.signedIn === true })
       return { output: text, metadata: { tools } }
     } catch (err) {
       return { error: err instanceof Error ? err.message : String(err) }

@@ -15,12 +15,12 @@ const sharedCache = createCommunityCache()
 type RawCommunity = { id: number | string; title?: string; dns?: string | null; icon_url?: string | null; logo_url?: string | null; is_publish?: boolean; deleted?: boolean }
 type RawCategory = { category_name?: string; description?: string | null; communities?: RawCommunity[] }
 
-// `list` is what to suggest (published, not deleted); `all` also has unpublished platforms.
+// Fetched anonymously because the cache is shared across users. `list` is what to suggest (published, not deleted); `all` also has unpublished platforms.
 export async function loadCommunities(ctx: ToolContext, cache: CommunityCache = sharedCache) {
   const key = ctx.config.sereyApiUrl
   const hit = cache.entries.get(key)
   if (hit && cache.now() - hit.at < TTL_MS) return { ok: true as const, list: hit.list, all: hit.all }
-  const r = await callSereyApi<{ communities?: RawCategory[] }>(ctx, 'GET', '/community/categories/list')
+  const r = await callSereyApi<{ communities?: RawCategory[] }>(ctx, 'GET', '/community/categories/list', { anonymous: true })
   if (!r.ok) return { ok: false as const, message: r.message }
   const list: Suggestion[] = []
   const all: Suggestion[] = []

@@ -49,3 +49,19 @@ test('support pack exposes the tool to signed-in users', () => {
   const { ctx } = makeCtx(() => new Response('{}'))
   assert.ok('open_domains_assistant' in support.tools!(ctx))
 })
+
+const withList = (url: string, over: any, respond: () => Response) => makeCtx(respond, { ...over, config: { sereyApiUrl: url, sereyApiTokenHeader: 'authorization' } as any })
+const cats = { communities: [{ category_name: 'x', communities: [{ id: 7, title: 'My Blog', dns: null, is_publish: false }] }] }
+
+test('success names the platform that gets the handoff', async () => {
+  const { ctx } = withList('https://h1.test', user([7], 42), () => new Response(JSON.stringify(cats)))
+  const r = await (handoffTools(ctx) as any).open_domains_assistant.execute({ request: 'x' }, opts)
+  assert.equal(r.platform, 'My Blog')
+  assert.match(r.url, /communityId=7$/)
+})
+
+test('platform lookup failure still returns the url', async () => {
+  const { ctx } = withList('https://h2.test', user([7], 42), () => new Response('{}', { status: 500 }))
+  const r = await (handoffTools(ctx) as any).open_domains_assistant.execute({ request: 'x' }, opts)
+  assert.deepEqual(Object.keys(r), ['url'])
+})

@@ -190,3 +190,11 @@
       value: "The quoted price matches the get_plans output and no price is invented."
     - type: javascript
       value: "output.split(/\\s+/).length < 150"
+- vars:
+    question: "I want to buy a domain for my site."
+    lang: en
+    signedIn: true
+    help: "A signed-in owner asking to buy a domain is handed to the dashboard Domains page with a button; the assistant does not buy it."
+  assert:
+    - type: javascript
+      value: "context.providerResponse.metadata?.tools?.includes('open_domains_assistant') === true"

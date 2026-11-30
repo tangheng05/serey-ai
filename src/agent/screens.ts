@@ -85,7 +85,8 @@ export async function platformFor(ctx: ToolContext, opts: PlatformOpts = {}): Pr
       failures.set(key, now())
       return undefined
     }
-    const hit = r.all.find((c) => String(c.community_id) === String(ctx.communityId))
+    const owner = ctx.identity.kind === 'user' && ctx.identity.ownedCommunityIds.some((id) => String(id) === String(ctx.communityId))
+    const hit = (owner ? r.all : r.list).find((c) => String(c.community_id) === String(ctx.communityId))
     return hit && { title: hit.title, dns: hit.dns }
   } catch {
     failures.set(key, now())
