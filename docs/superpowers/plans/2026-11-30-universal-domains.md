@@ -15,7 +15,7 @@
 
 ## Global Constraints
 
-- Runs after the live-site-knowledge plan's Task 8, on the same branches: serey-ai `live-knowledge`; fe worktree `../fe-serey-web-assistant-master`, branch `live-knowledge`.
+- serey-ai branch `universal-domains` from `main`; fe worktree `../fe-serey-web-assistant-master`, branch `universal-domains` from `creator-assistant-master` (PR #409 still open). The live site is serey.io.
 - serey-ai: erasable TS, `.ts` imports, `node --test`, `npm run typecheck`; AI SDK from `node_modules/ai/docs` only; never touch Serey's DB.
 - fe: follow AGENTS.md; eslint clean on changed files and `npm run lint:errors` exits 0; Playwright with fakes only; never read `.env*`; never push.
 - Domain actions stay `user-approval`. Paying is always the owner's own tap.
