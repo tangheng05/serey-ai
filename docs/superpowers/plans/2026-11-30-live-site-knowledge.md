@@ -194,16 +194,17 @@ Note: `knowledge/help/*.md` and `knowledge:export` stay until the fe endpoint is
   - `version` is stable across two calls;
   - POST returns 405.
 - [ ] Step 2: implement the route.
-- [ ] Step 3: write five draft guides from the real fe screens and routes:
+- [ ] Step 3: write six draft guides from the real fe screens and routes:
   - new `publish-video`
   - new `create-community`
   - new `open-a-shop`, seeded from the inventory's `serey_open_shop` minus stale facts
   - full steps for the existing `post-a-podcast`, keeping its slug and video
   - full steps for the existing `publish-blog-post`, keeping its slug and video
+  - a full rewrite of the existing `creator-ownership-program`, keeping its slug, from the `/creator-ownership-program` page: who can join, how the share unlocks, monthly review, the apply/review/intro call/welcome steps, migration help, and the page's questions and answers
   
   Each guide gets topic, summary, steps and keywords. Every step must name a real button or route you found in the code.
 - [ ] Step 4: spec green; eslint clean.
-- [ ] Step 5: commit `Add help knowledge endpoint and new guides`. The report lists the five guides for the owner's copy review.
+- [ ] Step 5: commit `Add help knowledge endpoint and new guides`. The report lists the six guides for the owner's copy review. Then, in serey-ai, add en retrieval cases for the ownership program (eligibility, how the share unlocks) expecting `help/creator-ownership-program`.
 
 ### Task 7: Market cards (fe)
 
