@@ -108,6 +108,15 @@ const removed: [string, string][] = [
   ['Viber 17.874.356', '874'],
   ['ទាក់ទង 17.874.356', '874'],
   ['Bel 100 200 300', '200'],
+  ['Tel: 12874356 m.', '874'],
+  ['Call 17 874 356 hours 8-5', '874'],
+  ['Tel 92 874 356 $5 delivery', '874'],
+  ['Call 92 874 356 days a week', '874'],
+  ['Call 92 874 356 pcs available', '874'],
+  ['Tel 92874356 hours', '874'],
+  ['Call 92 874 356 m. from market', '874'],
+  ['Tel 92 874 356 € 5 delivery', '874'],
+  ['ទាក់ទង 92 874 356 ខែ', '874'],
 ]
 for (const [input, gone] of removed) {
   test(`removes ${input}`, () => {
@@ -220,6 +229,34 @@ for (const [cue, sep] of withCue) {
         })
       }
     }
+  }
+}
+
+const TRAILS = ['m.', 'hours 8-5', 'pcs', 'days a week', '$5 delivery', '€ 5', 'ខែ']
+for (const [cue, sep] of withCue) {
+  for (const num of NUMS) {
+    for (const g of GROUPS) {
+      const parts: string[] = []
+      let at = 0
+      for (const n of g) { parts.push(num.slice(at, at + n)); at += n }
+      for (const j of [' ', '.', '-', ',', '']) {
+        for (const tail of TRAILS) {
+          const phone = parts.join(j)
+          test(`property cue unit: ${cue}${sep}${phone} ${tail}`, () => {
+            const out = redact(`Hi ${cue}${sep}${phone} ${tail} bye`)
+            for (let i = 0; i + 4 <= num.length; i++) assert.ok(!out.replace(/\D/g, '').includes(num.slice(i, i + 4)), out)
+          })
+        }
+      }
+    }
+  }
+}
+
+for (const cue of ['Phone', 'Mobile', 'Contact', 'telefoon', 'លេខ']) {
+  for (const tail of ['100 200 300 pcs', '1,200,000៛', '12 24 36 months']) {
+    const input = `Hi ${cue} ${tail} bye`
+    if (redact(input) !== input) continue
+    test(`property weak keeps: ${cue} ${tail}`, () => assert.equal(redact(input), input))
   }
 }
 

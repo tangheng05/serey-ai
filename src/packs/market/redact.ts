@@ -26,6 +26,7 @@ const CUE = new RegExp(
 )
 const STRONG_RE = new RegExp(`^(?:${[...STRONG].map((c) => sp(c.normalize('NFKC'))).join('|')})$`, 'iu')
 const UNIT = /^ {0,2}(?:[៛$€%]|(?:riel|khr|usd|eur|euro|dollars?|pcs?|pieces?|items?|rows?|sets?|cm|mm|km|m|kg|mg|g|ml|l|mb|gb|kb|tb|months?|hours?|hrs?|days?|weeks?|years?|yrs?|mins?|minutes?|w|v|kw|mah)(?![\p{L}])|(?:រៀល|ខែ|ថ្ងៃ|ម៉ោង|ឆ្នាំ|ដុល្លារ|គីឡូ|នាក់|ក្បាល)(?![\p{L}\p{M}]))/iu
+const CURRENCY = /^ {0,2}(?:[៛]|(?:riels?|khr|usd|dollars?|euros?|eur)(?![\p{L}])|(?:រៀល|ដុល្លារ)(?![\p{L}\p{M}])|[$€](?! *\d))/iu
 const THOUSANDS = /^[1-9]\d{0,2}(?:[,.]\d{3})+$/
 const ID_ONLY = /(?<![\p{L}\p{N}])id\s*[:=：]\s*(?=[\p{L}\p{N}_.]*[\p{N}_.])[\p{L}\p{N}_.]{3,}/giu
 const HANDLE_AFTER = /\s*(?::|：|=|@|[–—]|(?<=\s)-(?=\s))\s*@?[\p{L}\p{N}_.]{2,}/uy
@@ -131,7 +132,7 @@ function cueRanges(m: string, out: Range[]) {
       const run = m.slice(p, last)
       const ds = run.replace(/\D/g, '')
       const shaped = /^[(]?\+/.test(run) || ds.startsWith('00') || ds.startsWith('855') || ds.startsWith('0')
-      const excepted = !shaped && (UNIT.test(m.slice(last)) || (!hard && (THOUSANDS.test(run) || isAscending(run))))
+      const excepted = !shaped && (hard ? CURRENCY.test(m.slice(last)) : UNIT.test(m.slice(last)) || THOUSANDS.test(run) || isAscending(run))
       const direct = DIRECT_WEAK.has(word) && /^\s*$/.test(m.slice(end, p)) && digits >= 8 && digits <= 9
       const ok = strong ? digits >= 8 : hard || shaped || direct
       if (ok && !excepted) { out.push([p, last]); continue }
