@@ -1,0 +1,29 @@
+{
+  "title": "Success",
+  "status": true,
+  "message": "ok",
+  "results": [
+    {
+      "id": 2,
+      "name": "Food",
+      "description": "d",
+      "image": null,
+      "color": "#fff",
+      "deleted": false,
+      "created_at": "x",
+      "updated_at": "x",
+      "deleted_at": null
+    },
+    {
+      "id": 5,
+      "name": "Old",
+      "description": "d",
+      "image": null,
+      "color": "#fff",
+      "deleted": true,
+      "created_at": "x",
+      "updated_at": "x",
+      "deleted_at": null
+    }
+  ]
+}

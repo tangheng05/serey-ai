@@ -9,11 +9,11 @@ export async function callSereyApi<T>(
   ctx: ToolContext,
   method: Method,
   path: string,
-  opts: { query?: Record<string, string | number>; body?: unknown } = {},
+  opts: { query?: Record<string, string | number>; body?: unknown; anonymous?: boolean } = {},
 ): Promise<SereyApiResult<T>> {
   const { config, identity } = ctx
   const headers: Record<string, string> = {}
-  if (identity.kind === 'user') headers[config.sereyApiTokenHeader] = `Bearer ${identity.jwt}`
+  if (identity.kind === 'user' && !opts.anonymous) headers[config.sereyApiTokenHeader] = `Bearer ${identity.jwt}`
   if (config.sereyInternalProxySecret) headers['x-internal-proxy-secret'] = config.sereyInternalProxySecret
   if (opts.body !== undefined) headers['content-type'] = 'application/json'
   try {

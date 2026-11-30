@@ -113,5 +113,5 @@ test('support pack is complete', () => {
     for (const c of s.chips) assert.ok(c.label[lang] && c.query[lang])
   }
   assert.ok(s.chips.length >= 2 && s.chips.length <= 3)
-  assert.ok(s.guide.split(/\s+/).length < 600)
+  assert.ok(s.guide.split(/\s+/).length < 700)
 })

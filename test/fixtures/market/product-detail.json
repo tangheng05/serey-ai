@@ -1,0 +1,41 @@
+{
+  "title": "Success",
+  "status": true,
+  "message": "ok",
+  "data": {
+    "id": 252,
+    "category_id": null,
+    "community_id": 3,
+    "barcode": "000",
+    "name": "Mango jam",
+    "quantity": 3,
+    "price": "12.00000000",
+    "images": [
+      "https://img.test/252-a.jpg",
+      "https://img.test/252-b.jpg"
+    ],
+    "description": "<p>Sweet jam. Call +855 12 345 678 or mail seller@example.test or Telegram @mango_seller.</p> long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long",
+    "is_active": true,
+    "deleted": false,
+    "created_at": "2025-01-01T00:00:00.000Z",
+    "deleted_at": null,
+    "updated_at": "2025-01-01T00:00:00.000Z",
+    "owner_of_community": "owner_user",
+    "category_name": null,
+    "community_name": "Cambodia",
+    "icon": "https://img.test/c.png",
+    "shop_name": "Fixture Shop",
+    "shop_id": 7,
+    "shop_icon": "https://img.test/s.png",
+    "owner_of_shop": "shop_owner_user",
+    "price_serey_coin": "0",
+    "discount_percentage": "0.00",
+    "discount_expires_at": null,
+    "variant_count": "0",
+    "has_variants": false,
+    "phone": "+855 12 345 678",
+    "email": "seller@example.test",
+    "address": "Street 1, Phnom Penh",
+    "variants": []
+  }
+}
