@@ -53,7 +53,7 @@
   - anonymous gives `'support'`;
   - `/social-media-owners/community-settings` for owner 42 gives `'migration'`, with `create_domain_order` in its tools and `domainActionApproval` keys in its `toolApproval`;
   - the `domains` guide is under 700 words;
-  - the dashboard guide mentions `/plans` or the real plans route for users who own no platform.
+  - the dashboard guide mentions `/#subscription-plans` for users who own no platform.
   - Update the existing `'domains'` expectations to the new pages.
 - [ ] Step 2: run `node --test test/packs.test.ts`; it fails.
 - [ ] Step 3: implement.
@@ -61,7 +61,7 @@
     - When the owner says "check again" or a domain is not live, call `diagnose_custom_domain` again.
     - When the owner names their registrar, follow that registrar's connect guide via `search_knowledge`.
     - Before an order or a connect, say which platform it is for.
-  - `dashboard/guide.md` keeps its owner-only rule and adds: a user with no platform is told domains are for platform owners, with the plans page link. Find the real plans route in the fe.
+  - `dashboard/guide.md` keeps its owner-only rule and adds: a user with no platform is told domains are for platform owners, with the plans link `/#subscription-plans` (the site has no standalone plans page).
 - [ ] Step 4: `npm test` and `npm run typecheck` pass.
 - [ ] Step 5: commit `Give owners domain tools on every dashboard page`.
 
