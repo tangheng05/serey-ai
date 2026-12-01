@@ -5,6 +5,7 @@ import type { Config } from '../config.ts'
 import type { Identity } from '../auth/identity.ts'
 import type { Lang, Pack, ToolContext } from '../packs/types.ts'
 import { searchKnowledgeTool } from '../tools/search-knowledge.ts'
+import { memoryTools } from '../tools/memory.ts'
 import { buildInstructions } from './instructions.ts'
 import { platformFor } from './screens.ts'
 
@@ -41,7 +42,7 @@ export async function buildAgent(input: AgentInput, deps: AppDeps) {
   }
 
   const platform = await platformFor(ctx)
-  const tools: ToolSet = { search_knowledge: searchKnowledgeTool(ctx), ...pack.tools?.(ctx) }
+  const tools: ToolSet = { search_knowledge: searchKnowledgeTool(ctx), ...memoryTools(ctx), ...pack.tools?.(ctx) }
 
   return new ToolLoopAgent({
     model,

@@ -5,7 +5,8 @@ import { describeScreen } from './screens.ts'
 const coreRules = readFileSync(new URL('./core-rules.md', import.meta.url), 'utf8').trim()
 
 // Values go into one line of the instructions: no separators, line breaks or control characters.
-const clean = (s: string, max: number) => s.replace(/[\p{Cc}\p{Cf};]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
+export const flatten = (s: string) => s.replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/\s+/g, ' ').trim()
+const clean = (s: string, max: number) => flatten(s.replace(/;/g, ' ')).slice(0, max)
 
 type Ctx = {
   lang: Lang
