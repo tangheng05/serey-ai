@@ -18,3 +18,5 @@ A standard post can be deleted at any time. A Forever Post is stored permanently
 8. Choose Publish: Serey suggests a category for the post. Confirm it or pick another, then choose Publish.
 
 [Write a post](/blog/post/new)
+
+Video: https://storage.serey.io/videos/01KYHGZ2AE0GYNCAPNQTH9BTEW.mp4

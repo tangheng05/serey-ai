@@ -43,7 +43,10 @@ export async function exportHelpCenter(feRepoPath: string, knowledgeDir: string)
   const dir = join(knowledgeDir, 'help')
   await rm(dir, { recursive: true, force: true })
   await mkdir(dir, { recursive: true })
-  for (const g of guides) await writeFile(join(dir, `${g.slug}.md`), `${guideToMarkdown(g)}\n`)
+  for (const g of guides) {
+    const video = (g as Guide & { video?: { en?: { url?: string } } }).video?.en?.url
+    await writeFile(join(dir, `${g.slug}.md`), `${guideToMarkdown(g)}${video ? `\n\nVideo: ${video}` : ''}\n`)
+  }
   return guides.length
 }
 

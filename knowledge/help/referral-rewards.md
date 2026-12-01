@@ -28,3 +28,5 @@ Your referral activity and earnings are in the Referral Dashboard.
 No. Joining Referral rewards is free.
 
 [Get my referral link](/referral-rewards)
+
+Video: https://storage.serey.io/videos/01KYHH15QWJJ13R5S042PFRDEA.mp4

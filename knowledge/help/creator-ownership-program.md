@@ -76,3 +76,5 @@ No. It is a contractual right to share in Serey's value as it grows. It is not s
 Yes, in about an hour: export from Substack, import into Serey, then tell your readers. Your paid Substack subscriptions stay as they are, and paying subscribers decide if and when to join you.
 
 [Apply to the program](/creator-ownership-program#apply)
+
+Video: https://storage.serey.io/cdn/videos/53G5NM405NHW28FDXGJ5XMXNEZ.mp4

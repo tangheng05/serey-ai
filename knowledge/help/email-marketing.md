@@ -16,3 +16,5 @@ You can export your content and subscriber list at any time.
 2. Connect it: Open Connect EmailOctopus, paste your API key and click Connect EmailOctopus.
 
 [Connect EmailOctopus](/connect-emailoctopus)
+
+Video: https://storage.serey.io/videos/01KYHH08A33EZDNHFDGXRAVKRX.mp4

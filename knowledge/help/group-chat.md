@@ -11,3 +11,5 @@ Go to /messages for direct messages and groups. You can mute or block someone, o
 Chat runs on Delta Chat, which is open source, decentralised and end-to-end encrypted, so Serey can't read your messages.
 
 [Open messages](/messages)
+
+Video: https://storage.serey.io/videos/01KYHH22JK1N10ZHRXM09WXMSQ.mp4

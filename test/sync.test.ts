@@ -62,3 +62,13 @@ test('export writes one file per guide and is deterministic', async () => {
   await exportHelpCenter(fe, out)
   assert.deepEqual(await read(), first)
 })
+
+test('export keeps the English tutorial video as a Video line', async () => {
+  const fe = await mkdtemp(join(tmpdir(), 'fe-'))
+  await mkdir(join(fe, 'src/content/help'), { recursive: true })
+  const guides = [{ slug: 'vid', title: 'Vid', summary: 'S.', video: { en: { url: 'https://storage.serey.io/videos/x.mp4' } } }]
+  await writeFile(join(fe, 'src/content/help/guides.mjs'), `export const GUIDES = ${JSON.stringify(guides)}`)
+  const out = join(fe, 'knowledge')
+  await exportHelpCenter(fe, out)
+  assert.match(await readFile(join(out, 'help/vid.md'), 'utf8'), /\n\nVideo: https:\/\/storage\.serey\.io\/videos\/x\.mp4\n$/)
+})

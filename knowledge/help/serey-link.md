@@ -15,3 +15,5 @@ Links in categories, contact cards with a map, social links and a contact form, 
 See the Serey Link donations and Serey Link store guides.
 
 [Open my Serey Link](/sereylink)
+
+Video: https://storage.serey.io/videos/01KYHH1JEKQDFJ1DB3N8AV8PMK.mp4

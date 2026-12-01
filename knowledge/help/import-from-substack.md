@@ -11,3 +11,5 @@ Bring your Substack posts and readers over to your Serey platform.
 5. Email your readers: Send your readers the email about your move.
 
 [Open my dashboard](/social-media-owners/community-settings)
+
+Video: https://storage.serey.io/cdn/videos/57S5WBC76TSGFHNV848KN81NT5.mp4
