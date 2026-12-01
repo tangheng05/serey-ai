@@ -36,7 +36,7 @@ test('limiter enforces the daily limit', () => {
   assert.equal(l.take('a').ok, true)
 })
 
-test('9th anonymous chat request in a minute gets 429', async () => {
+test('11th anonymous chat request in a minute gets 429', async () => {
   let t = 5_000_000
   const app = createApp({
     config,
@@ -51,7 +51,7 @@ test('9th anonymous chat request in a minute gets 429', async () => {
       headers: { 'content-type': 'application/json', 'x-service-key': 'svc', 'x-serey-client-ip': '198.51.100.7' },
       body: JSON.stringify({ id: randomUUID(), approvals: [{ id: 'a', approved: true }], page: '/home', lang: 'en' }),
     })
-  for (let i = 0; i < 8; i++) assert.equal((await post()).status, 400)
+  for (let i = 0; i < 10; i++) assert.equal((await post()).status, 400)
   const limited = await post()
   assert.equal(limited.status, 429)
   const json = (await limited.json()) as { error: string; retryAfterSec: number }
@@ -75,8 +75,8 @@ test('rate limit keys on x-serey-client-ip, not x-forwarded-for', async () => {
       headers: { 'content-type': 'application/json', 'x-service-key': 'svc', ...headers },
       body: JSON.stringify({ id: randomUUID(), approvals: [{ id: 'a', approved: true }], page: '/home', lang: 'en' }),
     })
-  for (let i = 0; i < 8; i++) assert.equal((await post({ 'x-serey-client-ip': '198.51.100.8', 'x-forwarded-for': `10.0.0.${i}` })).status, 400)
+  for (let i = 0; i < 10; i++) assert.equal((await post({ 'x-serey-client-ip': '198.51.100.8', 'x-forwarded-for': `10.0.0.${i}` })).status, 400)
   assert.equal((await post({ 'x-serey-client-ip': '198.51.100.8', 'x-forwarded-for': '10.0.0.99' })).status, 429)
-  for (let i = 0; i < 8; i++) assert.equal((await post({ 'x-forwarded-for': `10.1.0.${i}` })).status, 400)
+  for (let i = 0; i < 10; i++) assert.equal((await post({ 'x-forwarded-for': `10.1.0.${i}` })).status, 400)
   assert.equal((await post({ 'x-forwarded-for': '10.1.0.99' })).status, 429)
 })

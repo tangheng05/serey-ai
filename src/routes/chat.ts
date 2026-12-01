@@ -52,8 +52,8 @@ const logError = (evt: string, err: unknown, conversationId?: string) =>
 export function chatRoute(deps: AppDeps): Hono {
   const { config, db } = deps
   const now = deps.now ?? Date.now
-  const userLimiter = createRateLimiter({ perMinute: 20, perDay: 300, now })
-  const anonLimiter = createRateLimiter({ perMinute: 8, perDay: 60, now })
+  const userLimiter = createRateLimiter({ perMinute: 26, perDay: 390, now })
+  const anonLimiter = createRateLimiter({ perMinute: 10, perDay: 78, now })
   const search: Search | undefined =
     deps.search ?? (deps.embedder ? (q) => searchKnowledge(q, { db, embedder: deps.embedder! }) : undefined)
 

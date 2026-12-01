@@ -13,7 +13,7 @@ const schema = z.object({
   TOOL_APPROVAL_SECRET: z.string().min(32),
   DEFAULT_MODEL: z.preprocess(optional, z.string().default('grok-4.7')),
   DEFAULT_REASONING_EFFORT: z.preprocess(optional, z.enum(['none', 'low', 'medium', 'high']).default('low')),
-  DAILY_TOKEN_BUDGET: z.preprocess(optional, z.coerce.number().int().positive().default(200000)),
+  DAILY_TOKEN_BUDGET: z.preprocess(optional, z.coerce.number().int().positive().default(260000)),
   SITE_KNOWLEDGE_URL: z.preprocess(optional, z.string().default('https://serey.io/api/help/knowledge')),
   STREAM_SMOOTH_DELAY_MS: z.preprocess(optional, z.coerce.number().int().min(0).default(15)),
 })
