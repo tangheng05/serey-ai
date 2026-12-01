@@ -42,7 +42,8 @@ test('remember saves and returns id', { skip }, async () => {
 test('remember refuses contact details', { skip }, async () => {
   await migrate(db)
   const { username, tools } = setup()
-  for (const note of ['my phone is 012 345 678', 'mail me at a@b.co', 'telegram @dara_kh', 'card 4242 4242 4242 4242']) {
+  const notes = ['my phone is 012 345 678', 'mail me at a@b.co', 'telegram @dara_kh', 'card 4242 4242 4242 4242', 'លេខ ០១២ ៣៤៥ ៦៧៨', 'កាត ៤២៤២ ៤២៤២ ៤២៤២ ៤២៤២', 'card ４２４２ ４２４２ ４２４２ ４２４２']
+  for (const note of notes) {
     const out = await run(tools.remember, { note })
     assert.equal(out.saved, false, note)
     assert.ok(out.reason, note)

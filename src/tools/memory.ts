@@ -6,7 +6,7 @@ import { addNote, forgetNotes, MAX_NOTE_CHARS, replaceNote } from '../db/user-me
 import { flatten } from '../agent/instructions.ts'
 import { redact } from '../packs/market/redact.ts'
 
-const LONG_NUMBER = /\d(?:[\s.-]?\d){11,}/
+const LONG_NUMBER = /\p{Nd}(?:[\s.-]?\p{Nd}){11,}/u
 
 function refusal(note: string): string | null {
   if (!note) return 'empty note'
