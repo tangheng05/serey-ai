@@ -44,6 +44,7 @@ export function trendingTools(ctx: ToolContext, cache: MarketCache = sharedCache
             date: date(p.publish_date),
             image_url: first(p.image_url),
             url: `/authors/${p.author}/${p.permlink}`,
+            premium: [2, 3].includes(Number(p.type)) || p.is_premium_locked === true,
           })
           if (posts.length === (limit ?? LIMIT)) break
         }

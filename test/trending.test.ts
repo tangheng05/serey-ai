@@ -40,10 +40,17 @@ test('trending_posts whitelists fields, builds links and calls anonymously for t
   assert.equal(calls[0].url.searchParams.get('community_id'), null)
   assert.equal(r.posts.length, 6)
   assert.deepEqual(r.posts[0], {
-    title: 'Post 1', author: 'writer1', platform: 'Cambodia', date: '2026-11-30', image_url: 'https://img.test/a.jpg', url: '/authors/writer1/post-1',
+    title: 'Post 1', author: 'writer1', platform: 'Cambodia', date: '2026-11-30', image_url: 'https://img.test/a.jpg', url: '/authors/writer1/post-1', premium: false,
   })
   assert.equal(r.posts[1].image_url, null)
   assert.doesNotMatch(JSON.stringify(r), /BODY SECRET|voters|\.\./)
+})
+
+test('trending_posts marks members-only posts (type 2 or 3)', async () => {
+  const m = makeCtx(() => json({ posts: [post(1, { type: 1 }), post(2, { type: 2 }), post(3, { type: '3' }), post(4, { is_premium_locked: true })] }), anon)
+  const tools = trendingTools(m.ctx, createMarketCache(() => 0)) as any
+  const r: any = await run(tools.trending_posts)
+  assert.deepEqual(r.posts.map((p: any) => p.premium), [false, true, true, true])
 })
 
 test('trending_posts hot kind, limit and platform scope', async () => {
