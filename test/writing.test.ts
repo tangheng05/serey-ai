@@ -50,7 +50,7 @@ test('writing pack has five chips in every language, no extra tools and a short 
     assert.ok(writing.greeting[lang])
     for (const c of writing.chips) assert.ok(c.label[lang] && c.query[lang])
   }
-  assert.equal(writing.tools, undefined)
+  assert.deepEqual(Object.keys(writing.tools!({ identity: { kind: 'anonymous', ip: 'x' } } as any)), ['get_plans'])
   assert.ok(writing.guide.split(/\s+/).length < 700)
 })
 

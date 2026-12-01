@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import type { Pack } from '../types.ts'
 import { domainReadTools } from '../domains/tools/read.ts'
 import { domainActionApproval, domainActionTools } from '../domains/tools/actions.ts'
+import { planTools } from '../../tools/plans.ts'
 import { migrationActionApproval, migrationActionTools, migrationReadTools } from './tools.ts'
 
 // kh and nl copy is machine-written and needs native review.
@@ -34,6 +35,7 @@ export const migration: Pack = {
     '\n' +
     readFileSync(new URL('../domains/guide.md', import.meta.url), 'utf8'),
   tools: (ctx) => ({
+    ...planTools(ctx),
     ...migrationReadTools(ctx),
     ...migrationActionTools(ctx),
     ...domainReadTools(ctx),

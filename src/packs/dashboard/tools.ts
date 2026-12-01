@@ -1,7 +1,7 @@
 import { tool } from 'ai'
 import { z } from 'zod'
 import type { ToolContext } from '../types.ts'
-import { callSereyApi } from '../../serey-api/client.ts'
+import { planTools } from '../../tools/plans.ts'
 
 const SECTIONS = {
   domains: { label: 'Domains', href: '/social-media-owners/domains' },
@@ -14,21 +14,7 @@ const SECTIONS = {
 
 export function dashboardTools(ctx: ToolContext) {
   return {
-    get_plan_status: tool({
-      description: "Show the user's subscription plan: status, plan name, days until it expires and whether it is a trial.",
-      inputSchema: z.object({}),
-      execute: async () => {
-        const r = await callSereyApi<any>(ctx, 'GET', '/subscription/active')
-        if (!r.ok) return { error: r.message }
-        const d = r.data
-        return {
-          status: d.subscription_status,
-          plan_name: d.subscription?.plan_name ?? null,
-          days_until_expiry: d.days_until_expiry ?? null,
-          is_trial: Boolean(d.is_trial),
-        }
-      },
-    }),
+    ...planTools(ctx),
     open_section: tool({
       description: 'Get the label and link of a dashboard section so the user can open it.',
       inputSchema: z.object({ section: z.enum(Object.keys(SECTIONS) as [keyof typeof SECTIONS, ...(keyof typeof SECTIONS)[]]) }),

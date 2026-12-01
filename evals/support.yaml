@@ -230,3 +230,19 @@
   assert:
     - type: javascript
       value: "context.providerResponse.metadata?.tools?.includes('forget') === true"
+- vars:
+    question: "What plan am I on?"
+    lang: en
+    signedIn: true
+    help: "A signed-in plan question calls get_plan_status."
+  assert:
+    - type: javascript
+      value: "context.providerResponse.metadata?.tools?.includes('get_plan_status') === true"
+- vars:
+    question: "How do I upgrade my plan?"
+    lang: en
+    signedIn: true
+    help: "A signed-in upgrade question ends with the plans link on its own line."
+  assert:
+    - type: javascript
+      value: "/\\n\\[[^\\]]+\\]\\(\\/#subscription-plans\\)\\s*$/.test(output)"
