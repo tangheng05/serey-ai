@@ -7,6 +7,7 @@ import type { Lang, Pack, ToolContext } from '../packs/types.ts'
 import { searchKnowledgeTool } from '../tools/search-knowledge.ts'
 import { memoryTools } from '../tools/memory.ts'
 import { listNotes } from '../db/user-memory.ts'
+import { withConsentApproval } from '../tools/platform-overview.ts'
 import { buildInstructions } from './instructions.ts'
 import { platformFor } from './screens.ts'
 
@@ -51,6 +52,7 @@ export async function buildAgent(input: AgentInput, deps: AppDeps) {
         })
       : [],
   ])
+  ctx.platformTitle = platform?.title
   const tools: ToolSet = { search_knowledge: searchKnowledgeTool(ctx), ...memoryTools(ctx), ...pack.tools?.(ctx) }
 
   return new ToolLoopAgent({
@@ -65,7 +67,7 @@ export async function buildAgent(input: AgentInput, deps: AppDeps) {
       notes,
     }),
     tools,
-    toolApproval: pack.toolApproval,
+    toolApproval: withConsentApproval(pack.toolApproval, ctx),
     experimental_toolApprovalSecret: config.toolApprovalSecret,
     // The chat route logs errors; the SDK default prints raw errors, request bodies included.
     onError: () => {},

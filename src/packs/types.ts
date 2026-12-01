@@ -12,6 +12,8 @@ export type ToolContext = {
   page: string
   section?: string
   communityId?: number
+  // Title of the active platform, when known.
+  platformTitle?: string
   conversationId: string
   owner: string
   config: Config
