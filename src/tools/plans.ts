@@ -2,10 +2,14 @@ import { tool, type ToolSet } from 'ai'
 import { z } from 'zod'
 import type { ToolContext } from '../packs/types.ts'
 import { callSereyApi } from '../serey-api/client.ts'
-import { marketTools } from '../packs/market/tools.ts'
+import { plansFor } from './plan-catalog.ts'
 
 export function planTools(ctx: ToolContext): ToolSet {
-  const get_plans = marketTools(ctx).get_plans
+  const get_plans = tool({
+    description: 'List the Serey plans shown on the plans page, with prices (USD) and what each includes.',
+    inputSchema: z.object({}),
+    execute: () => plansFor(ctx),
+  })
   if (ctx.identity.kind !== 'user') return { get_plans }
   return {
     get_plans,

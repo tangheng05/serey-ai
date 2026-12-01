@@ -37,24 +37,6 @@ test('callSereyApi anonymous option sends no token even for a user', async () =>
   assert.equal(h['x-internal-proxy-secret'], 'sec')
 })
 
-test('get_plans groups prices per region and plan, hides Serey Link by default and drops deleted and withdrawn plans', async () => {
-  const { tools, calls } = setup({})
-  const r: any = await run(tools.get_plans)
-  assert.ok(!JSON.stringify(calls[0].init.headers).includes('JWT'))
-  assert.deepEqual(r.plans.map((p: any) => p.name), ['Cambodia Homepage'])
-  assert.deepEqual(r.plans[0], {
-    name: 'Cambodia Homepage',
-    region: 'cambodia',
-    prices: [
-      { amount: 5.99, currency: 'USD', period: '1 month' },
-      { amount: 14.99, currency: 'USD', period: '3 months' },
-      { amount: 49.99, currency: 'USD', period: '1 year' },
-    ],
-    features: ['Landing Page', 'Serey Link'],
-  })
-  assert.doesNotMatch(JSON.stringify(r), /Superhub|Old|stripe|owner_email/)
-})
-
 test('search_products maps, filters inactive and deleted, applies live discounts', async () => {
   const { tools, calls } = setup(anon)
   const r: any = await run(tools.search_products, {})
@@ -96,12 +78,11 @@ test('search_products uses the community path when communityId is set and encode
 
 test('user identity sends no token on any market call', async () => {
   const { tools, calls } = setup({})
-  await run(tools.get_plans)
   await run(tools.search_products, {})
   await run(tools.get_product, { id: 252 })
   await run(tools.list_shops, {})
   await run(tools.search_books, {})
-  assert.ok(calls.length >= 6)
+  assert.ok(calls.length >= 5)
   for (const c of calls) assert.ok(!JSON.stringify(c.init.headers).includes('JWT'))
 })
 
@@ -221,9 +202,9 @@ test('the cache is bounded and errors are not cached', async () => {
   let fail = true
   const f = makeCtx(() => (fail ? json({ message: 'down' }, 500) : router({ url: new URL('https://x/api/v2/subscription/list-all-subscriptions') })), anon)
   const t2 = marketTools(f.ctx, createMarketCache())
-  assert.equal(((await run(t2.get_plans)) as any).error, 'down')
+  assert.equal(((await run(t2.search_products, {})) as any).error, 'down')
   fail = false
-  assert.ok(((await run(t2.get_plans)) as any).plans.length > 0)
+  assert.ok(!((await run(t2.search_products, {})) as any).error)
   assert.equal(f.calls.length, 2)
   assert.ok(calls.length === 300)
 })
@@ -231,7 +212,7 @@ test('the cache is bounded and errors are not cached', async () => {
 test('a 500 gives a plain error for every tool', async () => {
   const { ctx } = makeCtx(() => json({ message: 'down' }, 500), anon)
   const tools = marketTools(ctx, createMarketCache())
-  for (const [name, input] of [['get_plans', {}], ['search_products', {}], ['get_product', { id: 1 }], ['list_shops', {}], ['search_books', {}]] as const) {
+  for (const [name, input] of [['search_products', {}], ['get_product', { id: 1 }], ['list_shops', {}], ['search_books', {}]] as const) {
     assert.deepEqual(await run((tools as any)[name], input), { error: 'down' }, name)
   }
 })
@@ -241,19 +222,8 @@ test('support pack exposes the market tools and guide', () => {
   const names = Object.keys(support.tools!(ctx))
   for (const n of ['get_plans', 'search_products', 'get_product', 'list_shops', 'search_books', 'suggest_communities']) assert.ok(names.includes(n), n)
   assert.match(support.guide, /get_plans/)
-  assert.match(readFileSync(new URL('../src/agent/core-rules.md', import.meta.url), 'utf8'), /`region`/)
+  assert.doesNotMatch(readFileSync(new URL('../src/agent/core-rules.md', import.meta.url), 'utf8'), /region/i)
   assert.match(support.guide, /url/)
-})
-
-test('get_plans keeps same-named plans of different regions apart and can include Serey Link', async () => {
-  const f = fx('plans')
-  f.subscriptions.push({ ...f.subscriptions[1], id: 13, name: 'International Homepage - 1 Month', price: 12.99, region: 'international' })
-  const { ctx } = makeCtx(() => json(f), anon)
-  const tools = marketTools(ctx, createMarketCache())
-  const r: any = await run(tools.get_plans)
-  assert.deepEqual(r.plans.map((p: any) => [p.region, p.name]), [['cambodia', 'Cambodia Homepage'], ['international', 'International Homepage']])
-  const sl: any = await run(tools.get_plans, { include_serey_link: true })
-  assert.deepEqual(sl.plans.filter((p: any) => p.name.startsWith('Serey Link')).map((p: any) => [p.region, p.features]), [['cambodia', []]])
 })
 
 test('seller-written names, shop names, titles and authors are redacted', async () => {

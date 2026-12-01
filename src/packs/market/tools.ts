@@ -58,41 +58,6 @@ function hoursOf(s: any) {
 export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) {
   const now = () => cache.now()
   return {
-    get_plans: tool({
-      description: 'List Serey subscription plans with live prices (USD) and what each includes.',
-      inputSchema: z.object({ include_serey_link: z.boolean().optional().describe('Also list Serey Link plans; the site hides them by default.') }),
-      execute: async ({ include_serey_link }) => {
-        const r = await get(ctx, cache, '/subscription/list-all-subscriptions')
-        if (!r.ok) return { error: r.message }
-        const days = { day: 1, week: 7, month: 30, year: 365 } as Record<string, number>
-        const groups = new Map<string, { name: string; region: string; at: number; prices: { amount: number; currency: string; period: string; d: number }[]; features: string[] }>()
-        for (const p of (r.data.subscriptions ?? []) as any[]) {
-          if (!p || p.deleted === true || WITHDRAWN_PLAN_TYPES.includes(p.plan_type) || (p.plan_type === 'serey_link' && !include_serey_link)) continue
-          const amount = num(p.price)
-          const dur = num(p.duration)
-          const unit = String(p.duration_type ?? '')
-          if (!Number.isFinite(amount) || !Number.isFinite(dur) || !days[unit]) continue
-          const key = `${p.region}|${p.plan_type}`
-          const d = dur * days[unit]
-          const g = groups.get(key) ?? { name: '', region: String(p.region ?? ''), at: Infinity, prices: [], features: [] }
-          if (d < g.at) {
-            g.at = d
-            g.name = String(p.name ?? '').replace(/(\s-)?\s+(\d+\s+(months?|years?|weeks?|days?)|monthly|yearly)$/i, '')
-          }
-          if (!g.features.length && Array.isArray(p.allowed_components)) g.features = p.allowed_components.filter((f: unknown) => typeof f === 'string')
-          g.prices.push({ amount, currency: CURRENCY, period: `${dur} ${unit}${dur === 1 ? '' : 's'}`, d })
-          groups.set(key, g)
-        }
-        const plans = [...groups.values()].map((g) => ({
-          name: g.name,
-          region: g.region,
-          prices: g.prices.sort((a, b) => a.d - b.d).map(({ d: _d, ...x }) => x),
-          features: g.features,
-        }))
-        return { plans }
-      },
-    }),
-
     search_products: tool({
       description: 'Search products for sale in Serey Market. Only lists active products.',
       inputSchema: z.object({

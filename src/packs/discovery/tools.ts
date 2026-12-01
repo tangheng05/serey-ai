@@ -7,23 +7,32 @@ const TTL_MS = 10 * 60 * 1000
 const MAX_RESULTS = 6
 
 export type Suggestion = { community_id: number | string; title: string; category: string; description: string | null; dns: string | null; icon_url: string | null }
-export type CommunityCache = { now: () => number; entries: Map<string, { at: number; list: Suggestion[]; all: Suggestion[] }> }
+type Parents = Map<string, string | null>
+export type CommunityCache = { now: () => number; entries: Map<string, { at: number; list: Suggestion[]; all: Suggestion[]; parents: Parents }> }
 
 export const createCommunityCache = (now: () => number = Date.now): CommunityCache => ({ now, entries: new Map() })
 const sharedCache = createCommunityCache()
 
-type RawCommunity = { id: number | string; title?: string; dns?: string | null; icon_url?: string | null; logo_url?: string | null; is_publish?: boolean; deleted?: boolean }
+type RawCommunity = { id: number | string; title?: string; dns?: string | null; icon_url?: string | null; logo_url?: string | null; is_publish?: boolean; deleted?: boolean; parent_id?: number | string | null; child_communities?: RawCommunity[] }
 type RawCategory = { category_name?: string; description?: string | null; communities?: RawCommunity[] }
 
 // Fetched anonymously because the cache is shared across users. `list` is what to suggest (published, not deleted); `all` also has unpublished platforms.
 export async function loadCommunities(ctx: ToolContext, cache: CommunityCache = sharedCache) {
   const key = ctx.config.sereyApiUrl
   const hit = cache.entries.get(key)
-  if (hit && cache.now() - hit.at < TTL_MS) return { ok: true as const, list: hit.list, all: hit.all }
+  if (hit && cache.now() - hit.at < TTL_MS) return { ok: true as const, list: hit.list, all: hit.all, parents: hit.parents }
   const r = await callSereyApi<{ communities?: RawCategory[] }>(ctx, 'GET', '/community/categories/list', { anonymous: true })
   if (!r.ok) return { ok: false as const, message: r.message }
   const list: Suggestion[] = []
   const all: Suggestion[] = []
+  const parents: Parents = new Map()
+  const addParents = (cs: RawCommunity[] = []) => {
+    for (const c of cs) {
+      parents.set(String(c.id), c.parent_id == null ? null : String(c.parent_id))
+      addParents(c.child_communities)
+    }
+  }
+  for (const cat of r.data.communities ?? []) addParents(cat.communities)
   for (const cat of r.data.communities ?? []) {
     for (const c of cat.communities ?? []) {
       if (c.deleted) continue
@@ -32,8 +41,8 @@ export async function loadCommunities(ctx: ToolContext, cache: CommunityCache = 
       if (c.is_publish) list.push(s)
     }
   }
-  cache.entries.set(key, { at: cache.now(), list, all })
-  return { ok: true as const, list, all }
+  cache.entries.set(key, { at: cache.now(), list, all, parents })
+  return { ok: true as const, list, all, parents }
 }
 
 const tokens = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
