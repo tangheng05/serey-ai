@@ -140,6 +140,7 @@ export function chatRoute(deps: AppDeps): Hono {
         abortSignal: c.req.raw.signal,
         timeout: { totalMs: RUN_TIMEOUT_MS },
         generateMessageId: randomUUID,
+        sendReasoning: false,
         // Smoothing runs first so the timing log sees text as the user does.
         experimental_transform: config.streamSmoothDelayMs > 0 ? [smooth(config.streamSmoothDelayMs, body.lang), log.transform] : log.transform,
         onStepEnd: log.onStepEnd,

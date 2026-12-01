@@ -213,6 +213,21 @@ test('a draft reaches the model but is not saved with the conversation', { skip 
   assert.equal(row.pack, 'writing')
 })
 
+test('model reasoning is never sent to the browser', { skip }, async () => {
+  const model = scriptedModel([
+    { type: 'reasoning-start', id: 'r1' },
+    { type: 'reasoning-delta', id: 'r1', delta: 'SECRET-THOUGHT' },
+    { type: 'reasoning-end', id: 'r1' },
+    ...textParts('Hello'),
+  ])
+  const { post } = setup(model)
+  const res = await post(body(randomUUID(), 'hi'), { 'x-serey-client-ip': '203.0.113.12' })
+  const raw = await res.text()
+  assert.ok(raw.includes('Hello'))
+  assert.ok(!raw.includes('SECRET-THOUGHT'))
+  assert.ok(!raw.includes('reasoning-'))
+})
+
 test('help results reach the first model call but are not saved', { skip }, async () => {
   const model = scriptedModel(textParts('Choose Update Logo.'))
   const queries: string[] = []
