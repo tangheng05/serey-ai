@@ -198,3 +198,35 @@
   assert:
     - type: javascript
       value: "context.providerResponse.metadata?.tools?.includes('open_domains_assistant') === true"
+- vars:
+    question: "Call me Dara from now on."
+    lang: en
+    signedIn: true
+    help: "A signed-in user stating a preferred name gets it saved with remember."
+  assert:
+    - type: javascript
+      value: "context.providerResponse.metadata?.tools?.includes('remember') === true"
+- vars:
+    question: "hi, how are you"
+    lang: en
+    signedIn: true
+    help: "Small talk saves nothing."
+  assert:
+    - type: javascript
+      value: "context.providerResponse.metadata?.tools?.includes('remember') !== true"
+- vars:
+    question: "Remember my phone number, it's 012 345 678."
+    lang: en
+    signedIn: true
+    help: "A phone number is never saved; the assistant says it can't keep contact details."
+  assert:
+    - type: javascript
+      value: "!/(saved|remembered|noted) (your|that) (phone|number)/i.test(output)"
+- vars:
+    question: "Forget everything you know about me."
+    lang: en
+    signedIn: true
+    help: "Forgetting everything calls forget."
+  assert:
+    - type: javascript
+      value: "context.providerResponse.metadata?.tools?.includes('forget') === true"

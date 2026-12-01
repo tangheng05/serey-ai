@@ -6,6 +6,7 @@ import type { Identity } from '../auth/identity.ts'
 import type { Lang, Pack, ToolContext } from '../packs/types.ts'
 import { searchKnowledgeTool } from '../tools/search-knowledge.ts'
 import { memoryTools } from '../tools/memory.ts'
+import { listNotes } from '../db/user-memory.ts'
 import { buildInstructions } from './instructions.ts'
 import { platformFor } from './screens.ts'
 
@@ -41,7 +42,15 @@ export async function buildAgent(input: AgentInput, deps: AppDeps) {
     embedder: deps.embedder,
   }
 
-  const platform = await platformFor(ctx)
+  const [platform, notes] = await Promise.all([
+    platformFor(ctx),
+    identity.kind === 'user'
+      ? listNotes(deps.db, identity.username).catch(() => {
+          console.warn(JSON.stringify({ evt: 'memory_unavailable' }))
+          return []
+        })
+      : [],
+  ])
   const tools: ToolSet = { search_knowledge: searchKnowledgeTool(ctx), ...memoryTools(ctx), ...pack.tools?.(ctx) }
 
   return new ToolLoopAgent({
@@ -53,6 +62,7 @@ export async function buildAgent(input: AgentInput, deps: AppDeps) {
       loggedIn: identity.kind === 'user',
       username: identity.kind === 'user' ? identity.username : undefined,
       platform,
+      notes,
     }),
     tools,
     toolApproval: pack.toolApproval,

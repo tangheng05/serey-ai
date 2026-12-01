@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { Lang, Pack } from '../packs/types.ts'
 import { describeScreen } from './screens.ts'
+import { MAX_NOTE_CHARS, type Note } from '../db/user-memory.ts'
 
 const coreRules = readFileSync(new URL('./core-rules.md', import.meta.url), 'utf8').trim()
 
@@ -15,6 +16,7 @@ type Ctx = {
   username?: string
   section?: string
   platform?: { title: string; dns: string | null }
+  notes?: Note[]
 }
 
 export function buildInstructions(pack: Pack, ctx: Ctx): string {
@@ -27,5 +29,8 @@ export function buildInstructions(pack: Pack, ctx: Ctx): string {
     const dns = ctx.platform.dns && clean(ctx.platform.dns, 253)
     parts.push(`platform=${JSON.stringify(title)}${dns ? ` dns=${JSON.stringify(dns)}` : ''}`)
   }
-  return `${coreRules}\n\n## Section guide\n${pack.guide}\n\nContext: ${parts.join('; ')}`
+  const notes = ctx.notes?.length
+    ? `\n\n## What you remember about this user\n${ctx.notes.map((n) => `- [${n.id}] ${JSON.stringify(flatten(n.note).slice(0, MAX_NOTE_CHARS))}`).join('\n')}`
+    : ''
+  return `${coreRules}\n\n## Section guide\n${pack.guide}${notes}\n\nContext: ${parts.join('; ')}`
 }
