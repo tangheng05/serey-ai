@@ -32,7 +32,7 @@ test('migrate is idempotent and tracked', { skip }, async () => {
   const rows = await db`select name from schema_migrations order by name`
   assert.deepEqual(
     rows.map((r) => r.name),
-    ['001_init.sql', '002_conversation_turns.sql', '003_knowledge.sql', '004_assistant_usage.sql', '005_site_knowledge.sql'],
+    ['001_init.sql', '002_conversation_turns.sql', '003_knowledge.sql', '004_assistant_usage.sql', '005_site_knowledge.sql', '006_user_memory.sql'],
   )
 })
 
