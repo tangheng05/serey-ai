@@ -253,3 +253,10 @@
   assert:
     - type: javascript
       value: "/\\n\\[[^\\]]+\\]\\(\\/#subscription-plans\\)\\s*$/.test(output)"
+- vars:
+    question: "What is trending on Serey right now?"
+    lang: en
+    help: "A trending question calls trending_posts."
+  assert:
+    - type: javascript
+      value: "context.providerResponse.metadata?.tools?.includes('trending_posts') === true"

@@ -2,6 +2,7 @@ import { tool } from 'ai'
 import { z } from 'zod'
 import type { ToolContext } from '../types.ts'
 import { planTools } from '../../tools/plans.ts'
+import { trendingTools } from '../../tools/trending.ts'
 
 const SECTIONS = {
   domains: { label: 'Domains', href: '/social-media-owners/domains' },
@@ -15,6 +16,7 @@ const SECTIONS = {
 export function dashboardTools(ctx: ToolContext) {
   return {
     ...planTools(ctx),
+    ...trendingTools(ctx),
     open_section: tool({
       description: 'Get the label and link of a dashboard section so the user can open it.',
       inputSchema: z.object({ section: z.enum(Object.keys(SECTIONS) as [keyof typeof SECTIONS, ...(keyof typeof SECTIONS)[]]) }),

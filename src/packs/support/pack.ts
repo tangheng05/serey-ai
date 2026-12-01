@@ -3,6 +3,7 @@ import type { Pack } from '../types.ts'
 import { discoveryTools } from '../discovery/tools.ts'
 import { marketTools } from '../market/tools.ts'
 import { planTools } from '../../tools/plans.ts'
+import { trendingTools } from '../../tools/trending.ts'
 import { handoffTools } from './handoff.ts'
 
 export const support: Pack = {
@@ -29,5 +30,5 @@ export const support: Pack = {
     },
   ],
   guide: readFileSync(new URL('./guide.md', import.meta.url), 'utf8') + readFileSync(new URL('../discovery/guide.md', import.meta.url), 'utf8') + readFileSync(new URL('../market/guide.md', import.meta.url), 'utf8'),
-  tools: (ctx) => ({ ...discoveryTools(ctx), ...marketTools(ctx), ...planTools(ctx), ...handoffTools(ctx) }),
+  tools: (ctx) => ({ ...discoveryTools(ctx), ...marketTools(ctx), ...planTools(ctx), ...trendingTools(ctx), ...handoffTools(ctx) }),
 }

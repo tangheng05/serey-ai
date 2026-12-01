@@ -16,7 +16,7 @@ const sharedCache = createMarketCache()
 
 type Fetched = { ok: true; data: any } | { ok: false; message: string }
 
-async function get(ctx: ToolContext, cache: MarketCache, path: string, query: Record<string, string | number> = {}): Promise<Fetched> {
+export async function get(ctx: ToolContext, cache: MarketCache, path: string, query: Record<string, string | number> = {}): Promise<Fetched> {
   const key = JSON.stringify([ctx.config.sereyApiUrl, path, Object.entries(query).sort(([a], [b]) => (a < b ? -1 : 1))])
   const hit = cache.entries.get(key)
   if (hit && cache.now() - hit.at < TTL_MS) return { ok: true, data: hit.data }

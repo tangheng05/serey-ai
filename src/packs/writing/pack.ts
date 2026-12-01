@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { Pack } from '../types.ts'
 import { planTools } from '../../tools/plans.ts'
+import { trendingTools } from '../../tools/trending.ts'
 
 // kh and nl copy is machine-written and needs native review.
 export const writing: Pack = {
@@ -35,5 +36,5 @@ export const writing: Pack = {
     },
   ],
   guide: readFileSync(new URL('./guide.md', import.meta.url), 'utf8'),
-  tools: planTools,
+  tools: (ctx) => ({ ...planTools(ctx), ...trendingTools(ctx) }),
 }
