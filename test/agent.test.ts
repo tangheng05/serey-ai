@@ -96,7 +96,7 @@ afterEach(() => mock.restoreAll())
 test('instructions: core rules, guide, then a single context line', () => {
   const a = buildInstructions(pack, { lang: 'en', page: '/a', loggedIn: false })
   const b = buildInstructions(pack, { lang: 'en', page: '/b', loggedIn: false })
-  assert.match(a, /^You are Serey's assistant/)
+  assert.match(a, /^You are Serey Assistant/)
   assert.ok(a.indexOf('## Section guide\nGUIDE TEXT') < a.indexOf('Context:'))
   assert.ok(a.endsWith('Context: language=en; page=/a; screen=/a; logged_in=false'))
   const head = (s: string) => s.slice(0, s.lastIndexOf('\n'))
