@@ -245,3 +245,73 @@ test('declining stores no consent', { skip }, async () => {
   await (await post({ ...base, approvals: [{ id: part.approval.id, approved: false }] })).text()
   assert.equal(await hasConsent(db, name, 42, 'platform_stats'), false)
 })
+
+function chatApp(name: string, owned: number[], titles: (string | undefined)[], model: MockLanguageModelV4) {
+  let n = 0
+  const fetchApi = (async (input: string) => {
+    const u = new URL(String(input))
+    if (u.pathname.endsWith('/permission-by-current-user')) return Response.json({ community_owner: { owned_ids: owned } })
+    if (u.pathname.endsWith('/auth/authenticated')) return Response.json({ account: { name } })
+    if (u.pathname.endsWith('/community/categories/list')) {
+      const title = titles[Math.min(n++, titles.length - 1)]
+      if (title === undefined) return new Response('{}', { status: 500 })
+      return Response.json({ communities: [{ category_name: 'c', communities: owned.map((id) => ({ id, title: `${title} ${id}`, is_publish: true })) }] })
+    }
+    return api()({ url: u })
+  }) as unknown as typeof fetch
+  const app = createApp({ config: { ...config, sereyApiUrl: `http://${name}.test` }, db, fetch: fetchApi, model: () => model })
+  const headers = { 'content-type': 'application/json', 'x-service-key': 'svc', authorization: `Bearer jwt-${name}` }
+  return (b: unknown) => app.request('/v1/chat', { method: 'POST', headers, body: JSON.stringify(b) })
+}
+
+const ask = (id: string, communityId: number) => ({
+  id, page: '/social-media-owners', lang: 'en', communityId,
+  message: { id: randomUUID(), role: 'user', parts: [{ type: 'text', text: 'stats?' }] },
+})
+const pendingOf = async (id: string, name: string) =>
+  (await loadConversation(db, id, `user:${name}`))!.at(-1)!.parts.find((p: any) => p.state === 'approval-requested') as any
+
+test('approval still works when the platform title differs on resume', { skip }, async () => {
+  const name = `o${randomUUID().slice(0, 8)}`
+  const model = scripted(toolTurn('platform_overview', {}), textTurn('Done.'))
+  const post = chatApp(name, [42], ['Old', undefined], model)
+  const id = randomUUID()
+  await (await post(ask(id, 42))).text()
+  const part = await pendingOf(id, name)
+  assert.match(part.input.platform_title, /^Old/)
+  const res = await post({ id, page: '/social-media-owners', lang: 'en', communityId: 42, approvals: [{ id: part.approval.id, approved: true }] })
+  assert.equal(res.status, 200)
+  assert.match(await res.text(), /Done/)
+  assert.equal(await hasConsent(db, name, 42, 'platform_stats'), true)
+})
+
+test('approval for one platform cannot be resumed on another', { skip }, async () => {
+  const name = `o${randomUUID().slice(0, 8)}`
+  const model = scripted(toolTurn('platform_overview', {}), textTurn('Done.'))
+  const post = chatApp(name, [42, 43], ['T'], model)
+  const id = randomUUID()
+  await (await post(ask(id, 42))).text()
+  const part = await pendingOf(id, name)
+  const res = await post({ id, page: '/social-media-owners', lang: 'en', communityId: 43, approvals: [{ id: part.approval.id, approved: true }] })
+  assert.ok(res.status >= 400 || !/Done/.test(await res.text()))
+  assert.equal(await hasConsent(db, name, 42, 'platform_stats'), false)
+  assert.equal(await hasConsent(db, name, 43, 'platform_stats'), false)
+})
+
+test('a function approval policy is still gated for platform_overview', { skip }, async () => {
+  const { ctx } = setup()
+  const wrapped = withConsentApproval((() => 'not-applicable') as any, ctx) as any
+  assert.equal(typeof wrapped, 'function')
+  assert.equal(await wrapped({ toolCall: { toolName: 'platform_overview' } }), 'user-approval')
+  assert.equal(await wrapped({ toolCall: { toolName: 'other' } }), 'not-applicable')
+})
+
+test('a stored approval input validates when the title lookup changed, but not for another community', () => {
+  const a = platformOverviewTools(makeCtx(() => json({}), { platformTitle: 'A' } as any).ctx) as any
+  const stored = a.platform_overview.inputSchema.parse({})
+  assert.equal(stored.platform_title, 'A')
+  const b = platformOverviewTools(makeCtx(() => json({}), { platformTitle: undefined } as any).ctx) as any
+  assert.deepEqual(b.platform_overview.inputSchema.parse(stored), stored)
+  const other = platformOverviewTools(makeCtx(() => json({}), { communityId: 43, identity: { kind: 'user', username: 'a', ownedCommunityIds: [42, 43], jwt: 'J' } } as any).ctx) as any
+  assert.throws(() => other.platform_overview.inputSchema.parse(stored))
+})

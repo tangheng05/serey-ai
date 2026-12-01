@@ -26,7 +26,8 @@ const platformOverviewInput = (ctx: ToolContext) =>
   z.object({
     days: z.number().int().min(1).max(365).default(30).describe('Length of the period in days.'),
     community_id: z.literal(ctx.communityId ?? 0).default(ctx.communityId ?? 0).describe('Leave out.'),
-    platform_title: z.literal(titleOf(ctx)).default(titleOf(ctx)).describe('Leave out.'),
+    // Display only and never used by execute, so a changed lookup can't break a pending approval.
+    platform_title: z.string().max(80).default(titleOf(ctx)).describe('Leave out.'),
   })
 
 const dataOf = <T>(r: SereyApiResult<T>): T | null => (r.ok ? r.data : null)
@@ -119,7 +120,7 @@ export function withConsentApproval(
   base: ToolApprovalConfiguration<ToolSet, unknown> | undefined,
   ctx: ToolContext,
 ): ToolApprovalConfiguration<ToolSet, unknown> | undefined {
-  if (ctx.identity.kind !== 'user' || typeof base === 'function') return base
+  if (ctx.identity.kind !== 'user') return base
   const { username } = ctx.identity
   const gate = async () => {
     const id = ownedId(ctx)
@@ -129,6 +130,9 @@ export function withConsentApproval(
     } catch {
       return 'user-approval' as const
     }
+  }
+  if (typeof base === 'function') {
+    return (async (args: any) => (args.toolCall.toolName === 'platform_overview' ? gate() : base(args))) as unknown as ToolApprovalConfiguration<ToolSet, unknown>
   }
   return { ...base, platform_overview: gate } as ToolApprovalConfiguration<ToolSet, unknown>
 }
