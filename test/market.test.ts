@@ -241,7 +241,7 @@ test('support pack exposes the market tools and guide', () => {
   const names = Object.keys(support.tools!(ctx))
   for (const n of ['get_plans', 'search_products', 'get_product', 'list_shops', 'search_books', 'suggest_communities']) assert.ok(names.includes(n), n)
   assert.match(support.guide, /get_plans/)
-  assert.match(support.guide, /region/)
+  assert.match(readFileSync(new URL('../src/agent/core-rules.md', import.meta.url), 'utf8'), /`region`/)
   assert.match(support.guide, /url/)
 })
 

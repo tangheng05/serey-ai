@@ -38,7 +38,7 @@ test('writing pack matches the new and edit editor pages for anyone', () => {
   assert.equal(pickPack('/blog/post', undefined, anon, undefined, packs).id, 'support')
 })
 
-test('writing pack has five chips in every language, no extra tools and a short guide', () => {
+test('writing pack has five chips in every language, only the plan tools and a short guide', () => {
   assert.deepEqual(writing.chips.map((c) => c.label.en), [
     'Review my writing',
     'Write a good title',
