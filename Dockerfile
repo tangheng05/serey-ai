@@ -6,7 +6,7 @@ RUN npm ci --omit=dev
 COPY src ./src
 COPY scripts/fetch-model.ts ./scripts/fetch-model.ts
 ENV MODEL_CACHE_DIR=/app/models
-RUN node scripts/fetch-model.ts
+RUN node scripts/fetch-model.ts && HF_HUB_OFFLINE=1 node scripts/fetch-model.ts
 
 FROM node:24-slim
 WORKDIR /app

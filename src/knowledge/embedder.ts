@@ -144,3 +144,12 @@ export function createFakeEmbedder(dims = 8): Embedder {
     async warm() {},
   }
 }
+
+// Offline, transformers.js reads the tokenizer from the model root, not the revision folder.
+export async function mirrorTokenizer(cacheDir: string, model: string, revision: string): Promise<void> {
+  const { copyFile } = await import('node:fs/promises')
+  const { join } = await import('node:path')
+  for (const file of ['tokenizer.json', 'tokenizer_config.json']) {
+    await copyFile(join(cacheDir, model, revision, file), join(cacheDir, model, file))
+  }
+}

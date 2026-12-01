@@ -94,3 +94,18 @@ test('embedDocs([]) does not load the model; identity pins revision and dtype', 
   assert.equal(loads, 0)
   assert.equal(e.model, 'Xenova/bge-m3@abc:q8')
 })
+
+test('mirrorTokenizer copies tokenizer files beside the revision so offline loads find them', async () => {
+  const { mkdtemp, mkdir, writeFile, readFile } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { mirrorTokenizer } = await import('../src/knowledge/embedder.ts')
+  const dir = await mkdtemp(join(tmpdir(), 'mc-'))
+  const rev = join(dir, 'Xenova/bge-m3/abc')
+  await mkdir(rev, { recursive: true })
+  await writeFile(join(rev, 'tokenizer.json'), 'T')
+  await writeFile(join(rev, 'tokenizer_config.json'), 'C')
+  await mirrorTokenizer(dir, 'Xenova/bge-m3', 'abc')
+  assert.equal(await readFile(join(dir, 'Xenova/bge-m3/tokenizer.json'), 'utf8'), 'T')
+  assert.equal(await readFile(join(dir, 'Xenova/bge-m3/tokenizer_config.json'), 'utf8'), 'C')
+})
