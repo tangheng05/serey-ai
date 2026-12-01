@@ -1,3 +1,4 @@
+import type { Search } from './chat/prefetch.ts'
 import { Hono } from 'hono'
 import type { LanguageModel } from 'ai'
 import type { Config } from './config.ts'
@@ -18,6 +19,7 @@ export type AppDeps = {
   fetch?: typeof fetch
   now?: () => number
   packs?: Pack[]
+  search?: Search
 }
 
 export function createApp(deps: AppDeps): Hono {

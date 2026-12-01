@@ -213,6 +213,21 @@ test('a draft reaches the model but is not saved with the conversation', { skip 
   assert.equal(row.pack, 'writing')
 })
 
+test('help results reach the first model call but are not saved', { skip }, async () => {
+  const model = scriptedModel(textParts('Choose Update Logo.'))
+  const queries: string[] = []
+  const search = async (q: { query: string }) => (queries.push(q.query), [{ title: 'Logo', source: 'help/logo', text: 'UNIQUE-HELP-TEXT', score: 1 }])
+  const { post } = setup(model, { search })
+  const id = randomUUID()
+  const res = await post(body(id, 'How do I change my logo?'), { 'x-serey-client-ip': '203.0.113.11' })
+  assert.equal(res.status, 200)
+  await res.text()
+  assert.deepEqual(queries, ['How do I change my logo?'])
+  assert.ok(JSON.stringify(model.doStreamCalls[0].prompt).includes('UNIQUE-HELP-TEXT'))
+  const owner = `anon:${createHash('sha256').update('203.0.113.11svc').digest('hex')}`
+  assert.ok(!JSON.stringify(await loadConversation(db, id, owner)).includes('UNIQUE-HELP-TEXT'))
+})
+
 const LONG = 'one two three four five six seven eight'
 
 test('smoothing splits one large text delta into several deltas', { skip }, async () => {

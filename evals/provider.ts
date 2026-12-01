@@ -6,6 +6,8 @@ import { support } from '../src/packs/support/pack.ts'
 import type { Lang } from '../src/packs/types.ts'
 import { createDb } from '../src/db/client.ts'
 import { embedderFromEnv } from '../src/knowledge/embedder.ts'
+import { searchKnowledge } from '../src/knowledge/search.ts'
+import { prefetchHelp, withHelp } from '../src/chat/prefetch.ts'
 
 const shared = (() => {
   const url = process.env.DATABASE_URL
@@ -24,7 +26,10 @@ export async function run(question: string, lang: Lang, options: Options = {}): 
     { pack: support, identity: options.signedIn ? { kind: 'user', username: 'eval', ownedCommunityIds: [1], jwt: 'eval' } : { kind: 'anonymous', ip: 'eval' }, lang, page: options.signedIn ? '/' : '/help', communityId: options.signedIn ? 1 : undefined, conversationId: randomUUID(), owner: 'anon:eval' },
     { config, db: shared.db, embedder: shared.embedder, model: options.model },
   )
-  const { text, steps } = await agent.generate({ prompt: question })
+  const hits = await prefetchHelp(question, lang, (q) => searchKnowledge(q, { db: shared.db, embedder: shared.embedder }))
+  const [withResults] = withHelp([{ id: 'q', role: 'user', parts: [{ type: 'text', text: question }] }], hits)
+  const prompt = withResults.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n\n')
+  const { text, steps } = await agent.generate({ prompt })
   return { text, tools: steps.flatMap((s) => s.toolCalls.map((c) => c.toolName)) }
 }
 

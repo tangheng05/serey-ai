@@ -1,3 +1,5 @@
+import { prefetchHelp, withHelp, type Search } from '../chat/prefetch.ts'
+import { searchKnowledge } from '../knowledge/search.ts'
 import { randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -52,6 +54,8 @@ export function chatRoute(deps: AppDeps): Hono {
   const now = deps.now ?? Date.now
   const userLimiter = createRateLimiter({ perMinute: 20, perDay: 300, now })
   const anonLimiter = createRateLimiter({ perMinute: 8, perDay: 60, now })
+  const search: Search | undefined =
+    deps.search ?? (deps.embedder ? (q) => searchKnowledge(q, { db, embedder: deps.embedder! }) : undefined)
 
   const tooLarge = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: 'invalid_request' }, 413) })
 
@@ -92,6 +96,9 @@ export function chatRoute(deps: AppDeps): Hono {
       return createUIMessageStreamResponse({ stream })
     }
 
+    // Runs alongside agent setup so the first model call already has the help results.
+    const text = body.message?.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join(' ') ?? ''
+    const help = search ? prefetchHelp(text, body.lang, search) : Promise.resolve([])
     const agent = await buildAgent(
       { pack, identity, lang: body.lang, page: body.page, section: body.section, communityId: body.communityId, conversationId: body.id, owner },
       deps,
@@ -99,7 +106,8 @@ export function chatRoute(deps: AppDeps): Hono {
 
     let uiMessages: UIMessage[]
     try {
-      uiMessages = await validateUIMessages({ messages: withDraft(messages.slice(-(HISTORY + 1)), body.draft), tools: agent.tools })
+      const forModel = withHelp(withDraft(messages.slice(-(HISTORY + 1)), body.draft), await help)
+      uiMessages = await validateUIMessages({ messages: forModel, tools: agent.tools })
     } catch (err) {
       logError('invalid_messages', err, body.id)
       return c.json({ error: 'invalid_messages' }, 400)
