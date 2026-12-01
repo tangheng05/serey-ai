@@ -45,7 +45,7 @@ Migrations and the sync are not run on startup. The app pulls the site help cont
 
 ## Network
 
-Port 8080 carries the service key and users' JWTs. Put it behind TLS (a reverse proxy) or firewall it to the fe server only. Docker-published ports bypass ufw, so restrict it at the cloud firewall or bind it to a private interface.
+Port 8080 carries the service key and users' JWTs. Compose binds it to `127.0.0.1` by default (`APP_BIND` changes that), so only a proxy or fe on the same host can reach it. Put it behind TLS (a reverse proxy) or firewall it to the fe server only. Docker-published ports bypass ufw, so restrict it at the cloud firewall or bind it to a private interface.
 
 The fe proxy must send the visitor's IP in `x-serey-client-ip`. The service ignores `x-forwarded-for`, so without that header every anonymous visitor shares the proxy's address and one rate limit.
 

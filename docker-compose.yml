@@ -6,7 +6,7 @@ services:
     environment:
       DATABASE_URL: postgres://serey_ai:${POSTGRES_PASSWORD:-serey_ai}@db:5432/serey_ai
     ports:
-      - "8080:8080"
+      - "${APP_BIND:-127.0.0.1}:8080:8080"
     depends_on:
       db:
         condition: service_healthy

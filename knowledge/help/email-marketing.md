@@ -1,6 +1,10 @@
 # Send email newsletters
 
-Connect EmailOctopus to email your readers.
+Connect EmailOctopus or Kit to email your readers.
+
+## Kit instead
+
+You can also connect Kit. Open Platform Settings, choose Connect Newsletter and pick Kit. The free Kit plan covers up to 10,000 subscribers. Connect with a Kit form embed, or with your API key and Form ID. A timed popup is optional.
 
 ## Your list stays yours
 

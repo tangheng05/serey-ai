@@ -1,10 +1,10 @@
 # Let others help run your platform
 
-Invite team members to publish and manage your community.
+Let team members post on your platform.
 
 ## Team members
 
-You can invite team members to publish content and manage your community, and give each person different permissions.
+In your dashboard, Posting Permissions lets you choose who can post: Only Me, Everyone or Custom. With Custom, Manage Member adds the members who can post. See the moderation guide for more.
 
 ## Superhubs
 

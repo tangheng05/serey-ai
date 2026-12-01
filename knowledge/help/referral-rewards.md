@@ -13,7 +13,7 @@ Share your link. When someone signs up through it and buys a Serey plan, you get
 
 ### When do I get paid?
 
-Rewards are credited once a referred user buys a qualifying platform plan. They appear in your Wallet under Referral Earnings, and you can request a payout whenever you like.
+Rewards are credited once a referred user buys a qualifying platform plan. They appear in your Wallet under Referral Earnings, and you can request a payout once a balance reaches the minimum: $50 (Bakong / bank payments) or 50 USDT (crypto payments).
 
 ### Is there a limit to how many people I can refer?
 
