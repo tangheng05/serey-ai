@@ -39,3 +39,15 @@
 **Files:** Create `src/pages/api/ai/assistant-feedback.js` (same auth/service-key forwarding as `assistant.js`, body `{conversationId, messageId, rating}`), create `src/components/AssistantChat/ChatRating.js`; modify `AssistantPanel.js`, translations, scss; e2e test.
 - [ ] Test: after a finished reply, thumbs show; clicking 👍 posts `{conversationId, messageId, rating: 1}` to serey-ai `/v1/feedback` once and marks it selected; no thumbs while streaming or on the greeting.
 - [ ] Implement; commit "Rate assistant answers".
+
+### Task 5: Fade-in text (fe, owner request)
+Streamed assistant text should appear like Gemini: newly arrived text fades in (about 250–400 ms, opacity 0→1 with a slight blur or lift) instead of popping in. Finished messages and history render without animation. Must respect `prefers-reduced-motion` (no animation). No layout jumps; Khmer must render correctly.
+**Files:** `src/components/AssistantChat/ChatMessage.js`, `src/assets/scss/custom/_mini-ai-chat.scss`, e2e.
+- [ ] Test: while streaming, the newest text chunk carries the fade class/animation; after the reply ends no element is still animating; with `reducedMotion: 'reduce'` no animation is applied.
+- [ ] Implement (CSS-driven; keep `MarkdownBlock` memoisation so finished blocks don't re-render). Commit "Fade in streamed text".
+
+### Task 6: Keep the answer start in view (fe, owner request)
+When a reply arrives, the panel currently follows the bottom, so long answers end with the user at the end and they scroll up to read. New behaviour: when the user sends, scroll their message near the top; as the reply streams, keep following only until the top of the reply reaches the top of the view, then stop (like ChatGPT/Gemini). The existing "jump to latest" control stays. Also: link cards (`LinkCard`) render a blue button inside a bordered box (double frame); render one clean button per link, no outer box.
+**Files:** `src/components/CreatorAssistant/AssistantPanel.js` (followEnd / behind logic), `cards/LinkCard.js`, scss, e2e.
+- [ ] Test: a long scripted reply (taller than the panel) ends with the first line of the reply visible in the messages viewport; short replies still end fully visible; link card has no bordered wrapper.
+- [ ] Implement; full assistant e2e suite passes. Commit "Keep the answer start in view".
