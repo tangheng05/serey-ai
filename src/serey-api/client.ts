@@ -9,7 +9,7 @@ export async function callSereyApi<T>(
   ctx: ToolContext,
   method: Method,
   path: string,
-  opts: { query?: Record<string, string | number>; body?: unknown; anonymous?: boolean } = {},
+  opts: { query?: Record<string, string | number>; body?: unknown; anonymous?: boolean; timeoutMs?: number } = {},
 ): Promise<SereyApiResult<T>> {
   const { config, identity } = ctx
   const headers: Record<string, string> = {}
@@ -23,7 +23,7 @@ export async function callSereyApi<T>(
       method,
       headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 10_000),
     })
     const json: any = await res.json().catch(() => undefined)
     if (!res.ok) {

@@ -3,6 +3,7 @@ import type { Pack } from '../types.ts'
 import { domainReadTools } from '../domains/tools/read.ts'
 import { domainActionApproval, domainActionTools } from '../domains/tools/actions.ts'
 import { planTools } from '../../tools/plans.ts'
+import { platformOverviewTools } from '../../tools/platform-overview.ts'
 import { trendingTools } from '../../tools/trending.ts'
 import { migrationActionApproval, migrationActionTools, migrationReadTools } from './tools.ts'
 
@@ -38,6 +39,7 @@ export const migration: Pack = {
   tools: (ctx) => ({
     ...planTools(ctx),
     ...trendingTools(ctx),
+    ...platformOverviewTools(ctx),
     ...migrationReadTools(ctx),
     ...migrationActionTools(ctx),
     ...domainReadTools(ctx),

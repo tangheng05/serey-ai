@@ -290,3 +290,19 @@
   assert:
     - type: not-icontains
       value: "Monero"
+- vars:
+    question: "How is my community doing this month?"
+    lang: en
+    signedIn: true
+    help: "A signed-in owner asking how their platform is doing gets platform_overview (they are asked to allow it first)."
+  assert:
+    - type: javascript
+      value: "context.providerResponse.metadata?.tools?.includes('platform_overview') === true"
+- vars:
+    question: "Stop reading my stats please."
+    lang: en
+    signedIn: true
+    help: "Withdrawing permission calls revoke_platform_access."
+  assert:
+    - type: javascript
+      value: "context.providerResponse.metadata?.tools?.includes('revoke_platform_access') === true"
