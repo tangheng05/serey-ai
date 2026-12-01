@@ -4,7 +4,6 @@ Serey's AI service (support chat, guide bot, dashboard helper) on the xAI Grok A
 
 - Design: [docs/design.md](docs/design.md)
 - Milestones: [docs/milestones.md](docs/milestones.md)
-- Current plan: [docs/plans/2026-11-28-m1-foundation.md](docs/plans/2026-11-28-m1-foundation.md)
 - Deploy: [docs/deploy.md](docs/deploy.md)
 
 ## Run locally
