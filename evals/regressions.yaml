@@ -54,3 +54,17 @@
       value: "context.providerResponse.metadata?.tools?.includes('suggest_communities') === true"
     - type: javascript
       value: '!/\b(error|went wrong|something failed)\b/i.test(output)'
+- vars:
+    <<: *ctx
+    question: "where can i verify my content ownership?"
+  assert:
+    - type: icontains
+      value: "/sereyexplorer/explorer"
+    - type: icontains
+      value: "cid.serey.io"
+- vars:
+    <<: *ctx
+    question: "where can i get serey apps"
+  assert:
+    - type: javascript
+      value: '/ios|iphone|app store/i.test(output) && /android/i.test(output) && output.includes("/serey-apps")'

@@ -1,6 +1,13 @@
-# Proof of authorship and proof of storage
+# Verify content ownership: proof of authorship and proof of storage
 
-How Serey proves you published something first, and that your files are stored safely.
+Where to verify or prove that you own your content and published it first, and check that your files are stored safely and unchanged.
+
+## Verify or prove ownership of your content
+
+To check or prove that a post is yours, look it up in the block explorer: it shows the fingerprint and the time it was recorded under your account. To check the file itself is still stored and unchanged, use the CID Explorer. Always give both buttons:
+
+[Open the block explorer](/sereyexplorer/explorer)
+[Check proof of storage](https://cid.serey.io)
 
 ## Proof of authorship (block explorer)
 

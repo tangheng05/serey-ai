@@ -12,4 +12,6 @@ Writers, journalists, creators, podcasters and organisations who want their own 
 
 ## On your phone
 
-Serey works in any mobile browser, so there is nothing to install. There is also a Serey app for Ubuntu Touch in the OpenStore.
+Get the Serey app for iPhone (App Store) or Android, or the Khmer Crypto app for Android, from the Serey Apps page. Serey also works in any mobile browser, and there is a Serey app for Ubuntu Touch in the OpenStore.
+
+[Get the Serey apps](/serey-apps)

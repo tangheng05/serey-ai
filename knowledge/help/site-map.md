@@ -6,7 +6,7 @@ A map of Serey's pages, with the link to send people to for each. Answer the que
 
 Plans and prices are on the home page plans section: [See plans](/#subscription-plans). Your own plan, renewal and receipts are in your account area.
 
-## Proof of authorship and proof of storage
+## Verify content ownership: proof of authorship and proof of storage
 
 Proof of authorship: every post is recorded on the blockchain, and anyone can check it in the block explorer: [Open the block explorer](/sereyexplorer/explorer).
 Proof of storage: files are stored on S5 and Forever, and you can look up a file by its content ID: [Open proof of storage](https://cid.serey.io).
@@ -41,8 +41,7 @@ Newsletter with EmailOctopus: [Connect EmailOctopus](/connect-emailoctopus). New
 
 ## Apps
 
-Serey apps for phone and desktop: [Serey Apps](/serey-apps). Wallet info: [Serey Wallet](/serey-wallet). Your Serey Link page builder: /serey-link, public pages at /sereylink/<username>.
-
+Serey app for iPhone (App Store) and Android, plus the Khmer Crypto app for Android. Download links are on the Serey Apps page: [Get the Serey apps](/serey-apps).
 ## Your account
 
 Sign up: /signup. Log in: /login. Recover your account with your seed phrase: /recover-key. Wallet: /my/wallet. Profile settings: /profile-setting. Messages: /messages. Search: /search. Notifications: /my/notifications and /setting/notification. Devices you are logged in on: /my/login-devices.
@@ -58,3 +57,7 @@ Write a post: /write/new. Shop and marketplace: /sereymarket. Your orders: /sere
 ## Running a platform
 
 The owner dashboard is at /social-media-owners, with analytics at /social-media-owners/analytics, platform settings at /social-media-owners/community-settings, domains at /social-media-owners/domains and Serey coins at /social-media-owners/buy-serey-coins.
+
+## Follow Serey on social media
+
+Serey's official accounts: Facebook [Serey.io](https://www.facebook.com/Serey.io), TikTok [@serey.main](https://www.tiktok.com/@serey.main), X [@Serey_Official](https://x.com/Serey_Official). On LinkedIn, follow founder [Chhay Lem Lim](https://www.linkedin.com/in/chhay-lem-lim-52b08b58/). The links are also in the website footer under Follow us.
