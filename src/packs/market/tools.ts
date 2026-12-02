@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { ToolContext } from '../types.ts'
 import { callSereyApi } from '../../serey-api/client.ts'
 import { clean } from './redact.ts'
+import { semanticProducts } from './semantic.ts'
 
 const TTL_MS = 5 * 60 * 1000
 const MAX_ENTRIES = 200
@@ -112,35 +113,59 @@ export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) 
         shop_id: z.number().int().positive().optional(),
       }),
       execute: async ({ query, category_id, shop_id }) => {
+        const shape = (p: any) => {
+          const pr = live(p) ? priced(p, now()) : undefined
+          if (!pr) return undefined
+          return {
+            id: p.id,
+            name: clean(p.name, 200, 'Product'),
+            ...pr,
+            shop_name: clean(p.shop_name, 120, 'Shop'),
+            image_url: first(p.images),
+            url: productUrl(p.id, p.shop_id),
+          }
+        }
+        const path = communityId ? `/sereymarket/product/${communityId}` : '/sereymarket/product'
         const run = async (text?: string) => {
           const q: Record<string, string | number> = { page: 1, pageSize: 20 }
           if (text?.trim()) q.txtSearch = text.trim()
           if (category_id) q.category_id = category_id
           if (shop_id) q.shop_id = shop_id
-          const r = await get(ctx, cache, communityId ? `/sereymarket/product/${communityId}` : '/sereymarket/product', q)
+          const r = await get(ctx, cache, path, q)
           if (!r.ok) return { error: r.message }
           const products = []
           for (const p of (r.data.data?.products ?? []) as any[]) {
-            if (!live(p)) continue
-            const pr = priced(p, now())
-            if (!pr) continue
-            products.push({
-              id: p.id,
-              name: clean(p.name, 200, 'Product'),
-              ...pr,
-              shop_name: clean(p.shop_name, 120, 'Shop'),
-              image_url: first(p.images),
-              url: productUrl(p.id, p.shop_id),
-            })
+            const item = shape(p)
+            if (item) products.push(item)
             if (products.length === MAX_RESULTS) break
           }
           return { products }
         }
-        let res = await run(query)
-        const words = [...new Set((query ?? '').toLowerCase().split(/\s+/).filter((w) => w.length > 2))]
-        if (!('error' in res) && !res.products.length && words.length > 1) {
-          const tries = await Promise.all(words.map((w) => run(w)))
-          for (const t of tries) if (t.products?.length) { res = t; break }
+        const byName = async () => {
+          let res = await run(query)
+          const words = [...new Set((query ?? '').toLowerCase().split(/\s+/).filter((w) => w.length > 2))]
+          if (!('error' in res) && !res.products.length && words.length > 1) {
+            const tries = await Promise.all(words.map((w) => run(w)))
+            for (const t of tries) if (t.products?.length) { res = t; break }
+          }
+          return res
+        }
+        const [named, sem] = await Promise.all([
+          byName(),
+          query?.trim()
+            ? semanticProducts(ctx, (p, q) => get(ctx, cache, p, q), path, query, (p) => live(p) && (!category_id || Number(p.category_id) === category_id) && (!shop_id || Number(p.shop_id) === shop_id))
+            : [],
+        ])
+        let res = named
+        if (sem.length) {
+          const merged = 'error' in named ? [] : [...named.products]
+          const seen = new Set(merged.map((m) => m.id))
+          for (const { p } of sem) {
+            if (merged.length >= MAX_RESULTS) break
+            const item = seen.has(p.id) ? undefined : shape(p)
+            if (item) merged.push(item)
+          }
+          res = { products: merged }
         }
         if ('error' in res || res.products.length || !query?.trim()) return res
         const shops = await findShops()

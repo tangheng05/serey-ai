@@ -303,3 +303,47 @@ test('featured_products lists featured items with discounts and book urls', asyn
     ['Book', 7.2, '/sereymarket/product/12?type=book'],
   ])
 })
+
+const vecOf = (t: string) => Float32Array.from(/bike|moto/i.test(t) ? [1, 0] : /pen/.test(t) ? [0, 0] : [0, 1])
+const kwEmbedder = (log: string[] = []) =>
+  ({ model: 'kw', dims: 2, warm: async () => {}, embedQuery: async (t: string) => vecOf(t), embedDocs: async (ts: string[]) => { log.push(...ts); return ts.map(vecOf) } }) as any
+const item = (id: number, name: string, category_name: string) => ({ id, name, category_name, price: '100', images: [], shop_id: 1, shop_name: 'S', is_active: true, deleted: false })
+const semRouter = (rows: any[], named: any[] = []) => (c: { url: URL }) => {
+  const p = c.url.pathname.replace('/api/v2', '')
+  if (p === '/sereymarket/shops/global') return json(fx('shops-global'))
+  if (p === '/sereymarket/shop-categories') return json(fx('shop-categories'))
+  return json({ data: { products: c.url.searchParams.get('txtSearch') ? named : rows, total: rows.length } })
+}
+const ROWS = [item(1, 'Yadea Ruibin', 'Electric Bikes'), item(2, 'Red Dress', 'Dresses'), item(3, 'Blue Moto Helmet', 'Gear')]
+
+test('search_products finds products by meaning when the name search is empty', async () => {
+  const log: string[] = []
+  const m = makeCtx(semRouter(ROWS), { ...anon, embedder: kwEmbedder(log) } as any)
+  const t = marketTools(m.ctx, createMarketCache())
+  const r: any = await run(t.search_products, { query: 'moto' })
+  assert.deepEqual(r.products.map((p: any) => p.id).sort(), [1, 3])
+  assert.equal(r.no_name_match, undefined)
+  const embedded = log.length
+  await run(t.search_products, { query: 'moto' })
+  assert.equal(log.length, embedded)
+})
+
+test('search_products lists name hits first and dedupes semantic hits', async () => {
+  const m = makeCtx(semRouter(ROWS, [item(3, 'Blue Moto Helmet', 'Gear'), item(9, 'Moto cover', 'Gear')]), { ...anon, embedder: kwEmbedder() } as any)
+  const r: any = await run(marketTools(m.ctx, createMarketCache()).search_products, { query: 'moto' })
+  assert.deepEqual(r.products.map((p: any) => p.id), [3, 9, 1])
+})
+
+test('search_products semantic results respect the shop filter', async () => {
+  const m = makeCtx(semRouter([item(1, 'Bike', 'Bikes'), { ...item(4, 'Moto', 'Bikes'), shop_id: 2 }]), { ...anon, embedder: kwEmbedder() } as any)
+  const r: any = await run(marketTools(m.ctx, createMarketCache()).search_products, { query: 'bike', shop_id: 2 })
+  assert.deepEqual(r.products.map((p: any) => p.id), [4])
+})
+
+test('search_products falls back to shops when nothing matches or the embedder fails', async () => {
+  const bad = { ...kwEmbedder(), model: 'bad', embedDocs: async () => { throw new Error('boom') } }
+  const a = makeCtx(semRouter(ROWS), { ...anon, embedder: bad } as any)
+  assert.equal(((await run(marketTools(a.ctx, createMarketCache()).search_products, { query: 'bike' })) as any).no_name_match, true)
+  const b = makeCtx(semRouter(ROWS), { ...anon, embedder: kwEmbedder() } as any)
+  assert.equal(((await run(marketTools(b.ctx, createMarketCache()).search_products, { query: 'pen' })) as any).no_name_match, true)
+})
