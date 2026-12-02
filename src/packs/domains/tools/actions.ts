@@ -5,6 +5,7 @@ import { callSereyApi } from '../../../serey-api/client.ts'
 import { logAction } from '../../../db/action-log.ts'
 import { expectedRecords } from '../diagnose.ts'
 import { fetchOrders, NO_COMMUNITY } from './read.ts'
+import { underCambodia } from '../../../tools/plan-catalog.ts'
 
 export const DOMAIN_ACTIONS = [
   'create_domain_order',
@@ -34,6 +35,7 @@ const ttl = z.number().int().min(300).optional()
 const priority = z.number().int().min(0).optional()
 
 const fail = (r: { message: string }) => ({ error: r.message })
+const NO_KHQR = { error: 'KHQR is only available for platforms in Cambodia. Pay by card (Stripe) or stablecoin.' }
 
 export function domainActionTools(ctx: ToolContext) {
   const communityId = ctx.communityId
@@ -63,11 +65,12 @@ export function domainActionTools(ctx: ToolContext) {
   return {
     create_domain_order: tool({
       description:
-        'Create an order to buy a domain for this platform. It does not charge; the owner pays afterwards with the pay button. auto_renew needs payment_method STRIPE.',
+        'Create an order to buy a domain for this platform. It does not charge; the owner pays afterwards with the pay button. payment_method CRYPTO is the stablecoin option. auto_renew needs payment_method STRIPE.',
       inputSchema: z
         .object({ domain, years, payment_method: paymentMethod, auto_renew: z.boolean().default(false) })
         .refine((i) => !i.auto_renew || i.payment_method === 'STRIPE', { message: 'auto_renew only works with STRIPE', path: ['auto_renew'] }),
       execute: act('create_domain_order', async (id, i: { domain: string; years: number; payment_method: string; auto_renew: boolean }) => {
+        if (i.payment_method === 'KHQR' && !(await underCambodia(ctx).catch(() => false))) return NO_KHQR
         const r = await post<any>('POST', '/domain/order', { ...i, community_id: id })
         if (!r.ok) return fail(r)
         const d = r.data
@@ -88,6 +91,7 @@ export function domainActionTools(ctx: ToolContext) {
       description: 'Create a renewal order for a purchased domain. It does not charge; the owner pays afterwards with the pay button.',
       inputSchema: z.object({ order_id: orderId, years, payment_method: paymentMethod }),
       execute: act('renew_domain', async (id, i: { order_id: number; years: number; payment_method: string }) => {
+        if (i.payment_method === 'KHQR' && !(await underCambodia(ctx).catch(() => false))) return NO_KHQR
         const bad = await ownOrder(id, i.order_id)
         if (bad) return bad
         const r = await post<any>('POST', '/domain/renew', i)

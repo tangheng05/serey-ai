@@ -11,7 +11,7 @@ const orders = { orders: [{ community_id: 42, id: 7, domain: 'a.com', status: 'f
 test('suggest_domains maps fields and scopes to the community', async () => {
   const { ctx, calls } = makeCtx(() => json({ keyword: 'cafe', suggestions: [{ domain: 'cafe.com', tld: 'com', available: true, price_per_year_usd: 12, price_usd: 12, currency: 'USD' }] }))
   const r = await run(domainReadTools(ctx).suggest_domains, { keyword: 'cafe' })
-  assert.deepEqual(r, { keyword: 'cafe', suggestions: [{ domain: 'cafe.com', available: true, price_per_year_usd: 12 }] })
+  assert.deepEqual(r, { payment_methods: ['Card (Stripe)', 'Stablecoin'], keyword: 'cafe', suggestions: [{ domain: 'cafe.com', available: true, price_per_year_usd: 12 }] })
   assert.equal(calls[0].url.pathname, '/api/v2/community/domain/suggestions')
   assert.equal(calls[0].url.searchParams.get('community_id'), '42')
   assert.equal(calls[0].url.searchParams.get('keyword'), 'cafe')
@@ -20,7 +20,7 @@ test('suggest_domains maps fields and scopes to the community', async () => {
 test('check_domain maps fields', async () => {
   const { ctx, calls } = makeCtx(() => json({ domain: 'a.com', tld: 'com', available: true, years: 2, price_usd: 24, price_per_year_usd: 12, prices_by_year: { 1: 12, 2: 24 }, currency: 'USD' }))
   const r = await run(domainReadTools(ctx).check_domain, { domain: 'a.com', years: 2 })
-  assert.deepEqual(r, { domain: 'a.com', available: true, years: 2, price_usd: 24, price_per_year_usd: 12, prices_by_year: { 1: 12, 2: 24 } })
+  assert.deepEqual(r, { payment_methods: ['Card (Stripe)', 'Stablecoin'], domain: 'a.com', available: true, years: 2, price_usd: 24, price_per_year_usd: 12, prices_by_year: { 1: 12, 2: 24 } })
   assert.equal(calls[0].url.searchParams.get('years'), '2')
   assert.equal(calls[0].url.searchParams.get('community_id'), '42')
 })
@@ -104,4 +104,10 @@ test('an empty 2xx body becomes an error, not a crash', async () => {
   const tools = domainReadTools(ctx)
   assert.deepEqual(await run(tools.check_domain_eligibility, {}), { error: 'Serey could not do that right now.' })
   assert.deepEqual(await run(tools.get_domain_order, { order_id: 1 }), { error: 'Serey could not do that right now.' })
+})
+
+test('KHQR is offered only to platforms in Cambodia', async () => {
+  const { ctx } = makeCtx(() => json({ domain: 'a.com', available: true, years: 1, price_usd: 12, price_per_year_usd: 12 }), { page: '/cambodia' })
+  const r = await run(domainReadTools(ctx).check_domain, { domain: 'a.com', years: 1 })
+  assert.deepEqual(r.payment_methods, ['KHQR', 'Card (Stripe)', 'Stablecoin'])
 })

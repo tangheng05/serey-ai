@@ -42,7 +42,7 @@ const PRICES: Record<'international' | 'cambodia', [Name, Price[]][]> = {
   ],
 }
 
-async function underCambodia(ctx: ToolContext): Promise<boolean> {
+export async function underCambodia(ctx: ToolContext): Promise<boolean> {
   if (/^\/cambodia(\/|$)/.test(ctx.page)) return true
   if (ctx.communityId === undefined) return false
   const r = await loadCommunities(ctx).catch(() => undefined)

@@ -4,10 +4,17 @@ import type { ToolContext } from '../../types.ts'
 import { callSereyApi } from '../../../serey-api/client.ts'
 import * as dns from 'node:dns/promises'
 import { diagnoseDomain, type DiagnoseDeps } from '../diagnose.ts'
+import { underCambodia } from '../../../tools/plan-catalog.ts'
 
 export const NO_COMMUNITY = { error: 'Open the dashboard for one of your platforms first.' }
 
 type Order = { community_id?: number | string; id: number | string; domain: string; status: string; price_usd?: number; payment_method?: string; auto_renew?: boolean; last_error?: string | null }
+
+// KHQR is only offered to platforms in Cambodia (or under it); everyone gets card and stablecoin.
+export async function paymentMethods(ctx: ToolContext) {
+  const khqr = await underCambodia(ctx).catch(() => false)
+  return [...(khqr ? ['KHQR'] : []), 'Card (Stripe)', 'Stablecoin']
+}
 
 export async function fetchOrders(ctx: ToolContext, communityId: number) {
   const r = await callSereyApi<{ orders: Order[] }>(ctx, 'GET', '/community/domain/orders')
@@ -36,9 +43,13 @@ export function domainReadTools(ctx: ToolContext, deps: DiagnoseDeps = { resolve
       description: 'Suggest domain names to buy for a keyword, with availability and yearly price in USD.',
       inputSchema: z.object({ keyword: z.string().describe('A name or word to base suggestions on.') }),
       execute: scoped(async (id, { keyword }: { keyword: string }) => {
-        const r = await callSereyApi<any>(ctx, 'GET', '/community/domain/suggestions', { query: { community_id: id, keyword } })
+        const [r, payment_methods] = await Promise.all([
+          callSereyApi<any>(ctx, 'GET', '/community/domain/suggestions', { query: { community_id: id, keyword } }),
+          paymentMethods(ctx),
+        ])
         if (!r.ok) return { error: r.message }
         return {
+          payment_methods,
           keyword: r.data.keyword,
           suggestions: (r.data.suggestions ?? []).map((s: any) => ({
             domain: s.domain,
@@ -52,10 +63,14 @@ export function domainReadTools(ctx: ToolContext, deps: DiagnoseDeps = { resolve
       description: 'Check one exact domain for availability and price for a number of years.',
       inputSchema: z.object({ domain: z.string(), years: z.number().int().min(1).max(10).default(1) }),
       execute: scoped(async (id, { domain, years }: { domain: string; years: number }) => {
-        const r = await callSereyApi<any>(ctx, 'GET', '/community/domain/search', { query: { community_id: id, domain, years } })
+        const [r, payment_methods] = await Promise.all([
+          callSereyApi<any>(ctx, 'GET', '/community/domain/search', { query: { community_id: id, domain, years } }),
+          paymentMethods(ctx),
+        ])
         if (!r.ok) return { error: r.message }
         const d = r.data
         return {
+          payment_methods,
           domain: d.domain,
           available: d.available,
           years: d.years,

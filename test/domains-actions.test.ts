@@ -53,9 +53,9 @@ test('each action calls the right method, path and body', async () => {
     ['cancel_domain_order', { order_id: 7 }, {}, { method: 'POST', path: '/api/v2/community/domain/order/cancel', body: { order_id: 7 } }],
     [
       'renew_domain',
-      { order_id: 7, years: 1, payment_method: 'KHQR' },
+      { order_id: 7, years: 1, payment_method: 'STRIPE' },
       { order_id: 9, domain: 'a.com', price_usd: 12, years: 1, order_status: 'pending_payment', is_renewal: true },
-      { method: 'POST', path: '/api/v2/community/domain/renew', body: { order_id: 7, years: 1, payment_method: 'KHQR' } },
+      { method: 'POST', path: '/api/v2/community/domain/renew', body: { order_id: 7, years: 1, payment_method: 'STRIPE' } },
     ],
     ['set_domain_auto_renew', { order_id: 7, enabled: true }, { order_id: 7, auto_renew: true }, { method: 'POST', path: '/api/v2/community/domain/auto-renew', body: { order_id: 7, enabled: true } }],
     ['connect_custom_domain', { domain: 'shop.example.com' }, { domain: 'shop.example.com', phase: 'pending_dns' }, { method: 'POST', path: '/api/v2/community/custom-domain', body: { community_id: 42, domain: 'shop.example.com' } }],
@@ -97,8 +97,8 @@ test('each action calls the right method, path and body', async () => {
 
 test('outputs have the documented shapes', async () => {
   let s = setup({ order_id: 5, domain: 'cafe.com', price_usd: 12, years: 1, currency: 'USD', order_status: 'pending_payment', auto_renew: false })
-  assert.deepEqual(await run(s.tools.create_domain_order, { domain: 'cafe.com', years: 1, payment_method: 'KHQR' }), {
-    order_id: 5, domain: 'cafe.com', price_usd: 12, years: 1, payment_method: 'KHQR', auto_renew: false,
+  assert.deepEqual(await run(s.tools.create_domain_order, { domain: 'cafe.com', years: 1, payment_method: 'STRIPE' }), {
+    order_id: 5, domain: 'cafe.com', price_usd: 12, years: 1, payment_method: 'STRIPE', auto_renew: false,
   })
 
   s = setup({ order_id: 9, domain: 'a.com', price_usd: 24, years: 2, order_status: 'pending_payment', is_renewal: true })
@@ -131,7 +131,7 @@ test('outputs have the documented shapes', async () => {
 test('input schemas: auto_renew only with STRIPE, auto-renew only on, 2-4 nameservers', () => {
   const { tools } = setup({})
   const ok = (t: any, i: unknown) => (t.inputSchema as any).safeParse(i).success
-  assert.ok(!ok(tools.create_domain_order, { domain: 'a.com', years: 1, payment_method: 'KHQR', auto_renew: true }))
+  assert.ok(!ok(tools.create_domain_order, { domain: 'a.com', years: 1, payment_method: 'CRYPTO', auto_renew: true }))
   assert.ok(ok(tools.create_domain_order, { domain: 'a.com', years: 1, payment_method: 'STRIPE', auto_renew: true }))
   assert.ok(!ok(tools.create_domain_order, { domain: 'a.com', years: 11, payment_method: 'STRIPE' }))
   assert.ok(!ok(tools.set_domain_auto_renew, { order_id: 7, enabled: false }))
@@ -152,7 +152,7 @@ test('input schemas: auto_renew only with STRIPE, auto-renew only on, 2-4 namese
 
 test('serey-api errors are relayed as { error } and still logged once', async () => {
   const { tools, rows } = setup({ message: 'That domain is taken.' }, 400)
-  assert.deepEqual(await run(tools.create_domain_order, { domain: 'a.com', years: 1, payment_method: 'KHQR' }), { error: 'That domain is taken.' })
+  assert.deepEqual(await run(tools.create_domain_order, { domain: 'a.com', years: 1, payment_method: 'STRIPE' }), { error: 'That domain is taken.' })
   assert.equal(rows.length, 1)
   assert.deepEqual(rows[0][4], { error: 'That domain is taken.' })
   const s = setup({ message: 'Save a card first.' }, 400)
@@ -164,7 +164,7 @@ test('order actions refuse an order from another platform without writing', asyn
   const { tools, writes } = setup({})
   for (const [name, input] of [
     ['cancel_domain_order', { order_id: 8 }],
-    ['renew_domain', { order_id: 8, years: 1, payment_method: 'KHQR' }],
+    ['renew_domain', { order_id: 8, years: 1, payment_method: 'STRIPE' }],
     ['set_domain_auto_renew', { order_id: 8, enabled: true }],
     ['add_dns_record', { order_id: 8, type: 'A', host: '@', value: '1.1.1.1' }],
     ['update_dns_record', { order_id: 8, type: 'A', host: '@', current_value: '1', new_value: '2' }],
@@ -180,7 +180,7 @@ test('every action refuses without a communityId and never calls serey-api', asy
   const { tools, calls, rows } = setup({}, 200, { communityId: undefined })
   const out = await run(tools.connect_custom_domain, { domain: 'a.com' })
   assert.deepEqual(out, { error: 'Open the dashboard for one of your platforms first.' })
-  assert.deepEqual(await run(tools.create_domain_order, { domain: 'a.com', years: 1, payment_method: 'KHQR' }), out)
+  assert.deepEqual(await run(tools.create_domain_order, { domain: 'a.com', years: 1, payment_method: 'STRIPE' }), out)
   assert.deepEqual(await run(tools.cancel_domain_order, { order_id: 7 }), out)
   assert.equal(calls.length, 0)
   assert.equal(rows.length, 3)
@@ -192,4 +192,14 @@ test('a failed action_log write does not hide the result', async (t) => {
   const { ctx } = makeCtx(() => json({}), { db, conversationId: 'c', owner: 'user:a' })
   assert.deepEqual(await run(domainActionTools(ctx).set_primary_domain, { domain: 'a.com' }), { domain: 'a.com', is_primary: true })
   assert.equal(errors.mock.callCount(), 1)
+})
+
+test('KHQR orders are refused outside Cambodia and allowed on Cambodia pages', async () => {
+  const out = setup({ order_id: 5, domain: 'cafe.com', price_usd: 12, years: 1, auto_renew: false })
+  const r = await run(out.tools.create_domain_order, { domain: 'cafe.com', years: 1, payment_method: 'KHQR' })
+  assert.match(r.error, /only available for platforms in Cambodia/)
+  assert.ok(!out.calls.some((c: any) => c.url.pathname.endsWith('/domain/order')))
+  const kh = setup({ order_id: 5, domain: 'cafe.com', price_usd: 12, years: 1, auto_renew: false }, 200, { page: '/cambodia' })
+  const ok = await run(kh.tools.create_domain_order, { domain: 'cafe.com', years: 1, payment_method: 'KHQR' })
+  assert.equal(ok.order_id, 5)
 })
