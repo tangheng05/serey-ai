@@ -68,3 +68,25 @@
   assert:
     - type: javascript
       value: '/ios|iphone|app store/i.test(output) && /android/i.test(output) && output.includes("/serey-apps")'
+- vars: &create
+    question: "suggest a name for my bakery platform"
+    lang: en
+    page: /social-media-owners
+    section: CREATE_NAME
+    signedIn: true
+    communityId: 1
+  assert:
+    - type: javascript
+      value: "context.providerResponse.metadata?.tools?.includes('check_subdomains') === true"
+- vars:
+    <<: *create
+    question: "what is a subdomain?"
+  assert:
+    - type: icontains
+      value: ".serey.io"
+- vars:
+    <<: *create
+    question: "can I change my subdomain later?"
+  assert:
+    - type: javascript
+      value: '/custom domain/i.test(output)'

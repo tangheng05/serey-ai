@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto'
 import type { LanguageModel } from 'ai'
 import { buildAgent } from '../src/agent/build-agent.ts'
 import { loadConfig } from '../src/config.ts'
-import { support } from '../src/packs/support/pack.ts'
+import { packs } from '../src/packs/index.ts'
+import type { Identity } from '../src/auth/identity.ts'
+import { pickPack } from '../src/packs/pick.ts'
 import type { Lang } from '../src/packs/types.ts'
 import { createDb } from '../src/db/client.ts'
 import { embedderFromEnv } from '../src/knowledge/embedder.ts'
@@ -18,12 +20,15 @@ const shared = (() => {
   }
 })()
 
-type Options = { model?: (id: string) => LanguageModel; signedIn?: boolean; page?: string; communityId?: number }
+type Options = { model?: (id: string) => LanguageModel; signedIn?: boolean; page?: string; section?: string; communityId?: number }
 
 export async function run(question: string, lang: Lang, options: Options = {}): Promise<{ text: string; tools: string[] }> {
   const config = loadConfig(process.env)
+  const identity = options.signedIn ? ({ kind: 'user', username: 'eval', ownedCommunityIds: [1], jwt: 'eval' } as Identity) : ({ kind: 'anonymous', ip: 'eval' } as Identity)
+  const page = options.page ?? (options.signedIn ? '/' : '/help')
+  const communityId = options.communityId ?? (options.signedIn ? 1 : undefined)
   const agent = await buildAgent(
-    { pack: support, identity: options.signedIn ? { kind: 'user', username: 'eval', ownedCommunityIds: [1], jwt: 'eval' } : { kind: 'anonymous', ip: 'eval' }, lang, page: options.page ?? (options.signedIn ? '/' : '/help'), communityId: options.communityId ?? (options.signedIn ? 1 : undefined), conversationId: randomUUID(), owner: 'anon:eval' },
+    { pack: pickPack(page, options.section, identity, communityId, packs), identity, lang, section: options.section, page, communityId, conversationId: randomUUID(), owner: 'anon:eval' },
     { config, db: shared.db, embedder: shared.embedder, model: options.model },
   )
   const hits = await prefetchHelp(question, lang, (q) => searchKnowledge(q, { db: shared.db, embedder: shared.embedder }))
@@ -45,7 +50,7 @@ export default class SupportProvider {
   async callApi(prompt: string, context?: { vars?: Record<string, unknown> }) {
     const lang = (context?.vars?.lang as Lang | undefined) ?? 'en'
     try {
-      const { text, tools } = await run(prompt, lang, { signedIn: context?.vars?.signedIn === true, page: context?.vars?.page as string | undefined, communityId: context?.vars?.communityId as number | undefined })
+      const { text, tools } = await run(prompt, lang, { signedIn: context?.vars?.signedIn === true, page: context?.vars?.page as string | undefined, section: context?.vars?.section as string | undefined, communityId: context?.vars?.communityId as number | undefined })
       return { output: text, metadata: { tools } }
     } catch (err) {
       return { error: err instanceof Error ? err.message : String(err) }
