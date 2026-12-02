@@ -8,6 +8,7 @@ const TTL_MS = 5 * 60 * 1000
 const MAX_ENTRIES = 200
 const MAX_RESULTS = 6
 const CURRENCY = 'USD'
+const CAMBODIA_COMMUNITY_ID = 3 // its market lists shops from every community, so don't scope to it
 const WITHDRAWN_PLAN_TYPES = ['superhub']
 
 export type MarketCache = { now: () => number; entries: Map<string, { at: number; data: unknown }> }
@@ -57,6 +58,7 @@ function hoursOf(s: any) {
 
 export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) {
   const now = () => cache.now()
+  const communityId = ctx.communityId === CAMBODIA_COMMUNITY_ID ? undefined : ctx.communityId
   return {
     search_products: tool({
       description: 'Search products for sale in Serey Market. Only lists active products.',
@@ -70,7 +72,7 @@ export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) 
         if (query?.trim()) q.txtSearch = query.trim()
         if (category_id) q.category_id = category_id
         if (shop_id) q.shop_id = shop_id
-        const r = await get(ctx, cache, ctx.communityId ? `/sereymarket/product/${ctx.communityId}` : '/sereymarket/product', q)
+        const r = await get(ctx, cache, communityId ? `/sereymarket/product/${communityId}` : '/sereymarket/product', q)
         if (!r.ok) return { error: r.message }
         const products = []
         for (const p of (r.data.data?.products ?? []) as any[]) {
@@ -133,11 +135,11 @@ export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) 
         const q: Record<string, string | number> = {}
         if (categoryId !== undefined) q.shop_category_id = categoryId
         let rows: any[]
-        if (ctx.communityId) {
+        if (communityId) {
           const r = await get(ctx, cache, '/sereymarket/shop-list', q)
           if (!r.ok) return { error: r.message }
           const needle = query?.trim().toLowerCase()
-          rows = ((r.data.results ?? []) as any[]).filter((s) => Number(s?.community_id) === ctx.communityId && (!needle || String(s.name ?? '').toLowerCase().includes(needle)))
+          rows = ((r.data.results ?? []) as any[]).filter((s) => Number(s?.community_id) === communityId && (!needle || String(s.name ?? '').toLowerCase().includes(needle)))
         } else {
           if (query?.trim()) q.search = query.trim()
           const r = await get(ctx, cache, '/sereymarket/shops/global', q)
@@ -169,7 +171,7 @@ export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) 
       execute: async ({ query }) => {
         const q: Record<string, string | number> = { page: 1, pageSize: 20 }
         if (query?.trim()) q.txtSearch = query.trim()
-        if (ctx.communityId) q.community_id = ctx.communityId
+        if (communityId) q.community_id = communityId
         const r = await get(ctx, cache, '/book-information/books', q)
         if (!r.ok) return { error: r.message }
         const books = []

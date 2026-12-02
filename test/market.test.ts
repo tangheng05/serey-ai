@@ -143,7 +143,7 @@ test('list_shops uses the global list on the platform, flattens, hides deleted a
 })
 
 test('list_shops resolves a category name and uses shop-list inside a community', async () => {
-  const { tools, calls } = setup({ identity: { kind: 'anonymous' }, communityId: 3 } as any)
+  const { tools, calls } = setup({ identity: { kind: 'anonymous' }, communityId: 5 } as any)
   const r: any = await run(tools.list_shops, { category: 'food', query: 'shop 2' })
   const list = calls.find((c) => c.url.pathname.endsWith('/shop-list'))!
   assert.equal(list.url.searchParams.get('shop_category_id'), '2')
@@ -161,9 +161,9 @@ test('search_books maps, filters, discounts, caps and never leaks', async () => 
   assert.deepEqual(r.books.map((b: any) => b.id), [1, 4, 5, 6, 7, 8])
   assert.deepEqual(r.books[0], { id: 1, title: 'Book 1', author: 'An Author', price: 6, cover_url: 'https://img.test/book1.jpg', url: '/sereymarket/product/1?type=book' })
   assert.doesNotMatch(JSON.stringify(r), LEAKS)
-  const c = setup({ identity: { kind: 'anonymous' }, communityId: 3 } as any)
+  const c = setup({ identity: { kind: 'anonymous' }, communityId: 5 } as any)
   await run(c.tools.search_books, {})
-  assert.equal(c.calls[0].url.searchParams.get('community_id'), '3')
+  assert.equal(c.calls[0].url.searchParams.get('community_id'), '5')
 })
 
 test('a second call within 5 minutes hits the cache, after 5 minutes it does not', async () => {

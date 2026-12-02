@@ -26,15 +26,16 @@ export async function loadCommunities(ctx: ToolContext, cache: CommunityCache = 
   const list: Suggestion[] = []
   const all: Suggestion[] = []
   const parents: Parents = new Map()
-  const addParents = (cs: RawCommunity[] = []) => {
-    for (const c of cs) {
+  const addParents = (cs: RawCommunity[] | null = []) => {
+    for (const c of Array.isArray(cs) ? cs : []) {
+      if (!c || typeof c !== 'object') continue
       parents.set(String(c.id), c.parent_id == null ? null : String(c.parent_id))
       addParents(c.child_communities)
     }
   }
   for (const cat of r.data.communities ?? []) addParents(cat.communities)
   for (const cat of r.data.communities ?? []) {
-    for (const c of cat.communities ?? []) {
+    for (const c of Array.isArray(cat.communities) ? cat.communities : []) {
       if (c.deleted) continue
       const s = { community_id: c.id, title: String(c.title ?? ''), category: String(cat.category_name ?? ''), description: cat.description ? String(cat.description).trim().slice(0, 200) : null, dns: c.dns ?? null, icon_url: c.icon_url || c.logo_url || null }
       all.push(s)

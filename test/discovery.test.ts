@@ -134,3 +134,10 @@ test('failing subscriptions read still returns communities without subscribed', 
   assert.equal(r.communities.length, 3)
   assert.ok(r.communities.every((c: any) => !('subscribed' in c)))
 })
+
+test('odd child_communities values do not break suggestions', async () => {
+  const odd = { communities: [{ category_name: 'Tech', communities: [com(1, 'Tech One', { child_communities: { x: 1 } }), com(2, 'Tech Two', { child_communities: ['3', null] })] }] }
+  const { ctx } = makeCtx(() => json(odd), anon)
+  const r: any = await run(discoveryTools(ctx, createCommunityCache()).suggest_communities, { topic: 'tech' })
+  assert.deepEqual(r.communities.map((c: any) => c.community_id), [1, 2])
+})

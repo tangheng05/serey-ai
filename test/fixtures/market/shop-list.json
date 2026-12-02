@@ -5,7 +5,7 @@
   "results": [
     {
       "id": 1,
-      "community_id": 3,
+      "community_id": 5,
       "name": "Shop 1",
       "image": "https://img.test/shop1.png",
       "deleted": false,
@@ -33,7 +33,7 @@
     },
     {
       "id": 2,
-      "community_id": 3,
+      "community_id": 5,
       "name": "Shop 2",
       "image": "https://img.test/shop2.png",
       "deleted": false,
@@ -61,7 +61,7 @@
     },
     {
       "id": 3,
-      "community_id": 3,
+      "community_id": 5,
       "name": "Shop 3",
       "image": "https://img.test/shop3.png",
       "deleted": false,
@@ -89,7 +89,7 @@
     },
     {
       "id": 4,
-      "community_id": 3,
+      "community_id": 5,
       "name": "Shop 4",
       "image": "https://img.test/shop4.png",
       "deleted": false,
@@ -117,7 +117,7 @@
     },
     {
       "id": 5,
-      "community_id": 3,
+      "community_id": 5,
       "name": "Shop 5",
       "image": "https://img.test/shop5.png",
       "deleted": false,
@@ -145,7 +145,7 @@
     },
     {
       "id": 6,
-      "community_id": 3,
+      "community_id": 5,
       "name": "Shop 6",
       "image": "https://img.test/shop6.png",
       "deleted": false,
@@ -173,7 +173,7 @@
     },
     {
       "id": 7,
-      "community_id": 3,
+      "community_id": 5,
       "name": "Shop 7",
       "image": "https://img.test/shop7.png",
       "deleted": false,
@@ -201,7 +201,7 @@
     },
     {
       "id": 20,
-      "community_id": 3,
+      "community_id": 5,
       "name": "Gone shop",
       "image": "https://img.test/shop20.png",
       "deleted": true,
