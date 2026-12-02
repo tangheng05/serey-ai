@@ -7,7 +7,6 @@ import { clean } from './redact.ts'
 const TTL_MS = 5 * 60 * 1000
 const MAX_ENTRIES = 200
 const MAX_RESULTS = 6
-const CURRENCY = 'USD'
 const CAMBODIA_COMMUNITY_ID = 3 // its market lists shops from every community, so don't scope to it
 const WITHDRAWN_PLAN_TYPES = ['superhub']
 
@@ -59,69 +58,7 @@ function hoursOf(s: any) {
 export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) {
   const now = () => cache.now()
   const communityId = ctx.communityId === CAMBODIA_COMMUNITY_ID ? undefined : ctx.communityId
-  return {
-    search_products: tool({
-      description: 'Search products for sale in Serey Market. Only lists active products.',
-      inputSchema: z.object({
-        query: z.string().optional().describe('Words to search for in product names.'),
-        category_id: z.number().int().positive().optional(),
-        shop_id: z.number().int().positive().optional(),
-      }),
-      execute: async ({ query, category_id, shop_id }) => {
-        const q: Record<string, string | number> = { page: 1, pageSize: 20 }
-        if (query?.trim()) q.txtSearch = query.trim()
-        if (category_id) q.category_id = category_id
-        if (shop_id) q.shop_id = shop_id
-        const r = await get(ctx, cache, communityId ? `/sereymarket/product/${communityId}` : '/sereymarket/product', q)
-        if (!r.ok) return { error: r.message }
-        const products = []
-        for (const p of (r.data.data?.products ?? []) as any[]) {
-          if (!live(p)) continue
-          const pr = priced(p, now())
-          if (!pr) continue
-          products.push({
-            id: p.id,
-            name: clean(p.name, 200, 'Product'),
-            ...pr,
-            currency: CURRENCY,
-            shop_name: clean(p.shop_name, 120, 'Shop'),
-            image_url: first(p.images),
-            url: productUrl(p.id, p.shop_id),
-          })
-          if (products.length === MAX_RESULTS) break
-        }
-        return { products }
-      },
-    }),
-
-    get_product: tool({
-      description: 'Get one product by id: description, price and stock.',
-      inputSchema: z.object({ id: z.coerce.number().int().positive() }),
-      execute: async ({ id }) => {
-        const r = await get(ctx, cache, `/sereymarket/product-detail/${id}`)
-        if (!r.ok) return { error: r.message }
-        const p = r.data.data
-        const pr = p && live(p) ? priced(p, now()) : undefined
-        if (!pr) return { error: 'Product not found.' }
-        const qty = num(p.quantity)
-        const noVariants = !Array.isArray(p.variants) || p.variants.length === 0
-        return {
-          id: p.id,
-          name: clean(p.name, 200, 'Product'),
-          description: clean(p.description, 600),
-          ...pr,
-          currency: CURRENCY,
-          ...(noVariants && Number.isFinite(qty) ? { in_stock: qty > 0 } : {}),
-          shop_name: clean(p.shop_name, 120, 'Shop'),
-          url: productUrl(p.id, p.shop_id),
-        }
-      },
-    }),
-
-    list_shops: tool({
-      description: 'List Serey Market shops, optionally by name or category.',
-      inputSchema: z.object({ query: z.string().optional(), category: z.string().optional().describe('Shop category name, e.g. Food.') }),
-      execute: async ({ query, category }) => {
+  const findShops = async (query?: string, category?: string) => {
         const cats = await get(ctx, cache, '/sereymarket/shop-categories')
         if (!cats.ok) return { error: cats.message }
         const names = new Map<number, string>()
@@ -162,7 +99,80 @@ export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) 
           if (shops.length === MAX_RESULTS) break
         }
         return { shops }
+  }
+
+  return {
+    search_products: tool({
+      description: 'Search products for sale in Serey Market (prices in USD). Retries single words itself; if nothing matches by name it returns no_name_match plus shops to browse.',
+      inputSchema: z.object({
+        query: z.string().optional().describe('Words to search for in product names.'),
+        category_id: z.number().int().positive().optional(),
+        shop_id: z.number().int().positive().optional(),
+      }),
+      execute: async ({ query, category_id, shop_id }) => {
+        const run = async (text?: string) => {
+          const q: Record<string, string | number> = { page: 1, pageSize: 20 }
+          if (text?.trim()) q.txtSearch = text.trim()
+          if (category_id) q.category_id = category_id
+          if (shop_id) q.shop_id = shop_id
+          const r = await get(ctx, cache, communityId ? `/sereymarket/product/${communityId}` : '/sereymarket/product', q)
+          if (!r.ok) return { error: r.message }
+          const products = []
+          for (const p of (r.data.data?.products ?? []) as any[]) {
+            if (!live(p)) continue
+            const pr = priced(p, now())
+            if (!pr) continue
+            products.push({
+              id: p.id,
+              name: clean(p.name, 200, 'Product'),
+              ...pr,
+              shop_name: clean(p.shop_name, 120, 'Shop'),
+              image_url: first(p.images),
+              url: productUrl(p.id, p.shop_id),
+            })
+            if (products.length === MAX_RESULTS) break
+          }
+          return { products }
+        }
+        let res = await run(query)
+        const words = [...new Set((query ?? '').toLowerCase().split(/\s+/).filter((w) => w.length > 2))]
+        if (!('error' in res) && !res.products.length && words.length > 1) {
+          const tries = await Promise.all(words.map((w) => run(w)))
+          for (const t of tries) if (t.products?.length) { res = t; break }
+        }
+        if ('error' in res || res.products.length || !query?.trim()) return res
+        const shops = await findShops()
+        return { products: [], no_name_match: true, ...('shops' in shops ? { shops: shops.shops } : {}) }
       },
+    }),
+
+    get_product: tool({
+      description: 'Get one product by id: description, price (USD) and stock.',
+      inputSchema: z.object({ id: z.coerce.number().int().positive() }),
+      execute: async ({ id }) => {
+        const r = await get(ctx, cache, `/sereymarket/product-detail/${id}`)
+        if (!r.ok) return { error: r.message }
+        const p = r.data.data
+        const pr = p && live(p) ? priced(p, now()) : undefined
+        if (!pr) return { error: 'Product not found.' }
+        const qty = num(p.quantity)
+        const noVariants = !Array.isArray(p.variants) || p.variants.length === 0
+        return {
+          id: p.id,
+          name: clean(p.name, 200, 'Product'),
+          description: clean(p.description, 600),
+          ...pr,
+          ...(noVariants && Number.isFinite(qty) ? { in_stock: qty > 0 } : {}),
+          shop_name: clean(p.shop_name, 120, 'Shop'),
+          url: productUrl(p.id, p.shop_id),
+        }
+      },
+    }),
+
+    list_shops: tool({
+      description: 'List Serey Market shops, optionally by name or category.',
+      inputSchema: z.object({ query: z.string().optional(), category: z.string().optional().describe('Shop category name, e.g. Food.') }),
+      execute: ({ query, category }) => findShops(query, category),
     }),
 
     search_books: tool({

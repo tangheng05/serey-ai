@@ -46,7 +46,7 @@ test('search_products maps, filters inactive and deleted, applies live discounts
   const ids = r.products.map((p: any) => p.id)
   assert.deepEqual(ids, [1, 4, 5, 6, 7, 8])
   assert.deepEqual(r.products[0], {
-    id: 1, name: 'Product 1', price: 8, currency: 'USD', old_price: 10, discount_percent: 20,
+    id: 1, name: 'Product 1', price: 8, old_price: 10, discount_percent: 20,
     shop_name: 'Fixture Shop', image_url: 'https://img.test/1-a.jpg', url: '/sereymarket/product/1?shop_id=7',
   })
   const expired = r.products.find((p: any) => p.id === 4)
@@ -90,7 +90,7 @@ test('get_product returns a whitelisted, redacted, capped description', async ()
   const { tools, calls } = setup(anon)
   const r: any = await run(tools.get_product, { id: 252 })
   assert.equal(calls[0].url.pathname, '/api/v2/sereymarket/product-detail/252')
-  assert.deepEqual(Object.keys(r).sort(), ['description', 'id', 'in_stock', 'name', 'currency', 'price', 'shop_name', 'url'].sort())
+  assert.deepEqual(Object.keys(r).sort(), ['description', 'id', 'in_stock', 'name', 'price', 'shop_name', 'url'].sort())
   assert.equal(r.price, 12)
   assert.equal(r.in_stock, true)
   assert.equal(r.url, '/sereymarket/product/252?shop_id=7')
@@ -269,4 +269,21 @@ test('shop urls never carry cid=undefined', async () => {
   const r: any = await run(marketTools(ctx, createMarketCache()).list_shops, {})
   assert.equal(r.shops[0].url, '/sereymarket?shop_id=1')
   assert.doesNotMatch(JSON.stringify(r), /undefined/)
+})
+
+test('search_products with no match retries single words, then returns shops', async () => {
+  const m = makeCtx((c) => (c.url.pathname.endsWith('/sereymarket/product') ? json({ data: { products: [] } }) : router(c)), anon)
+  const r: any = await run(marketTools(m.ctx, createMarketCache()).search_products, { query: 'blue pen' })
+  assert.equal(r.no_name_match, true)
+  assert.deepEqual(r.products, [])
+  assert.ok(r.shops.length > 0)
+  const terms = m.calls.map((c) => c.url.searchParams.get('txtSearch')).filter(Boolean)
+  assert.deepEqual(terms.slice(0, 3), ['blue pen', 'blue', 'pen'])
+})
+
+test('search_products retries one word when the phrase finds nothing', async () => {
+  const m = makeCtx((c) => (c.url.pathname.endsWith('/sereymarket/product') && c.url.searchParams.get('txtSearch') !== 'dress' ? json({ data: { products: [] } }) : router(c)), anon)
+  const r: any = await run(marketTools(m.ctx, createMarketCache()).search_products, { query: 'green dress' })
+  assert.ok(r.products.length > 0)
+  assert.equal(r.no_name_match, undefined)
 })
