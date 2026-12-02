@@ -194,12 +194,9 @@ test('a failed action_log write does not hide the result', async (t) => {
   assert.equal(errors.mock.callCount(), 1)
 })
 
-test('KHQR orders are refused outside Cambodia and allowed on Cambodia pages', async () => {
+test('KHQR orders work on any platform when the owner asks for it', async () => {
   const out = setup({ order_id: 5, domain: 'cafe.com', price_usd: 12, years: 1, auto_renew: false })
   const r = await run(out.tools.create_domain_order, { domain: 'cafe.com', years: 1, payment_method: 'KHQR' })
-  assert.match(r.error, /only available for platforms in Cambodia/)
-  assert.ok(!out.calls.some((c: any) => c.url.pathname.endsWith('/domain/order')))
-  const kh = setup({ order_id: 5, domain: 'cafe.com', price_usd: 12, years: 1, auto_renew: false }, 200, { page: '/cambodia' })
-  const ok = await run(kh.tools.create_domain_order, { domain: 'cafe.com', years: 1, payment_method: 'KHQR' })
-  assert.equal(ok.order_id, 5)
+  assert.equal(r.order_id, 5)
+  assert.equal(r.payment_method, 'KHQR')
 })
