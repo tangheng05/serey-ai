@@ -25,7 +25,7 @@ Step-by-step guides: [Help Center](/help). Quick answers: [FAQ](/faq). A person 
 
 ## About the company
 
-[About Serey](/about-us) for the story and mission. [Our people & partners](/founders) for the founder and team. [Verify our team](/verifyteam) to confirm who really works for Serey. [For investors](/investors). [Our philosophy](/our-philosophy). [Advertise with us](/advertise-with-us).
+[About Serey](/about-us) for the story and mission. [Our people & partners](/founders) for the founder and team. [Verify our team](/verifyteam) to confirm who really works for Serey. [For investors](/investors). [Our philosophy](/our-philosophy). [Advertise with us](/advertise-with-us). [Alliances](/alliances).
 
 ## Rules and legal
 
@@ -33,7 +33,7 @@ Step-by-step guides: [Help Center](/help). Quick answers: [FAQ](/faq). A person 
 
 ## Earning and creators
 
-[Creator Ownership Program](/creator-ownership-program). [Referral rewards](/referral-rewards) and your own referral dashboard at /my/referral. Affiliate and partnership program: [Embed and earn](/developers/embed), your dashboard at /my/embed. [Move from Substack](/help/publishing/import-from-substack). Creator dashboard: /my/creator-dashboard.
+[Creator Ownership Program](/creator-ownership-program). [Referral rewards](/referral-rewards) and your own referral dashboard at /my/referral. Affiliate and partnership program: [Embed and earn](/developers/embed), your dashboard at /my/embed. [Owner partnership program](/owner-partnership-program), your page at /my/owner-partnership. [Move from Substack](/help/publishing/import-from-substack). Creator dashboard: /my/creator-dashboard.
 
 ## Integrations
 
@@ -41,11 +41,15 @@ Newsletter with EmailOctopus: [Connect EmailOctopus](/connect-emailoctopus). New
 
 ## Apps
 
-Serey apps for phone and desktop: [Serey Apps](/serey-apps).
+Serey apps for phone and desktop: [Serey Apps](/serey-apps). Wallet info: [Serey Wallet](/serey-wallet). Your Serey Link page builder: /serey-link, public pages at /sereylink/<username>.
 
 ## Your account
 
-Sign up: /signup. Log in: /login. Recover your account with your seed phrase: /recover-key. Wallet: /my/wallet. Notifications: /my/notifications and /setting/notification. Devices you are logged in on: /my/login-devices.
+Sign up: /signup. Log in: /login. Recover your account with your seed phrase: /recover-key. Wallet: /my/wallet. Profile settings: /profile-setting. Messages: /messages. Search: /search. Notifications: /my/notifications and /setting/notification. Devices you are logged in on: /my/login-devices.
+
+## Reading
+
+Blog: /blog, trending: /blog/trending, podcasts: /podcast. Older shortcuts like /explore, /trending and /pricing redirect to the right place.
 
 ## Creating and shopping
 
