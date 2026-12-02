@@ -5,6 +5,7 @@ import { planTools } from '../../tools/plans.ts'
 import { trendingTools } from '../../tools/trending.ts'
 import { platformOverviewTools } from '../../tools/platform-overview.ts'
 import { subdomainTools } from './subdomains.ts'
+import { countryTools } from './country.ts'
 
 const SECTIONS = {
   domains: { label: 'Domains', href: '/social-media-owners/domains' },
@@ -21,6 +22,7 @@ export function dashboardTools(ctx: ToolContext) {
     ...trendingTools(ctx),
     ...platformOverviewTools(ctx),
     ...subdomainTools(ctx),
+    ...countryTools(ctx),
     open_section: tool({
       description: 'Get the label and link of a dashboard section so the user can open it.',
       inputSchema: z.object({ section: z.enum(Object.keys(SECTIONS) as [keyof typeof SECTIONS, ...(keyof typeof SECTIONS)[]]) }),

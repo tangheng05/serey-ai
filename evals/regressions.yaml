@@ -90,3 +90,16 @@
   assert:
     - type: javascript
       value: '/custom domain/i.test(output)'
+- vars:
+    <<: *create
+    section: CREATE_COUNTRY
+    question: "i'm from cambodia, my platform is about tech news"
+  assert:
+    - type: javascript
+      value: "context.providerResponse.metadata?.tools?.includes('pick_country') === true"
+- vars:
+    <<: *create
+    question: "can I change my subdomain later?"
+  assert:
+    - type: javascript
+      value: '!/\]\(\/social-media-owners/.test(output)'
