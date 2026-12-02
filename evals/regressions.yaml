@@ -1,0 +1,58 @@
+- vars: &ctx
+    question: "who is the founder of serey?"
+    lang: en
+    page: /
+    communityId: 3
+  assert:
+    - type: icontains
+      value: "Chhay Lem Lim"
+- vars:
+    <<: *ctx
+    question: "how do I report copyrighted content?"
+  assert:
+    - type: icontains
+      value: "Report copyrighted content"
+    - type: icontains
+      value: "footer"
+- vars:
+    <<: *ctx
+    question: "where can I see pricing?"
+  assert:
+    - type: icontains
+      value: "/#subscription-plans"
+- vars:
+    <<: *ctx
+    question: "what is proof of storage?"
+  assert:
+    - type: regex
+      value: "(?i)S5|Arweave|cid\\.serey\\.io"
+- vars:
+    <<: *ctx
+    question: "what are the featured products?"
+  assert:
+    - type: javascript
+      value: "context.providerResponse.metadata?.tools?.includes('featured_products') === true"
+- vars:
+    <<: *ctx
+    question: "what shop sells moto?"
+  assert:
+    - type: icontains
+      value: "Yadea"
+    - type: not-regex
+      value: "(?i)(no|any|couldn't find|could not find|didn't find|don't see) (shops?|results?|matches?)"
+- vars:
+    <<: *ctx
+    question: "i want to buy a pen"
+  assert:
+    - type: regex
+      value: "(?i)shop"
+    - type: not-regex
+      value: "(?i)\\bpens?\\b[^\\n]{0,40}\\$\\s?\\d"
+- vars:
+    <<: *ctx
+    question: "suggest a tech community"
+  assert:
+    - type: javascript
+      value: "context.providerResponse.metadata?.tools?.includes('suggest_communities') === true"
+    - type: not-regex
+      value: "(?i)\\b(error|went wrong|something failed)\\b"

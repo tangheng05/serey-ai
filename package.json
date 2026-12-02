@@ -12,7 +12,8 @@
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
     "bench:embeddings": "node --env-file-if-exists=.env scripts/bench-embeddings.ts",
     "eval:retrieval": "node --env-file-if-exists=.env scripts/eval-retrieval.ts",
-    "eval": "promptfoo eval -c evals/promptfooconfig.yaml --env-file .env"
+    "eval": "promptfoo eval -c evals/promptfooconfig.yaml --env-file .env",
+    "eval:regressions": "promptfoo eval -c evals/promptfooregressions.yaml --env-file .env"
   },
   "license": "UNLICENSED",
   "type": "module",

@@ -1,0 +1,6 @@
+description: Serey regression questions
+prompts:
+  - '{{question}}'
+providers:
+  - file://provider.ts
+tests: file://regressions.yaml
