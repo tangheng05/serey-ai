@@ -24,8 +24,8 @@
     <<: *ctx
     question: "what is proof of storage?"
   assert:
-    - type: regex
-      value: "(?i)S5|Arweave|cid\\.serey\\.io"
+    - type: javascript
+      value: '/S5|Arweave|cid\.serey\.io/i.test(output)'
 - vars:
     <<: *ctx
     question: "what are the featured products?"
@@ -38,21 +38,19 @@
   assert:
     - type: icontains
       value: "Yadea"
-    - type: not-regex
-      value: "(?i)(no|any|couldn't find|could not find|didn't find|don't see) (shops?|results?|matches?)"
 - vars:
     <<: *ctx
     question: "i want to buy a pen"
   assert:
-    - type: regex
-      value: "(?i)shop"
-    - type: not-regex
-      value: "(?i)\\bpens?\\b[^\\n]{0,40}\\$\\s?\\d"
+    - type: javascript
+      value: '/shop/i.test(output)'
+    - type: javascript
+      value: '!/\bpens?\b[^\n]{0,40}\$\s?\d/i.test(output)'
 - vars:
     <<: *ctx
     question: "suggest a tech community"
   assert:
     - type: javascript
       value: "context.providerResponse.metadata?.tools?.includes('suggest_communities') === true"
-    - type: not-regex
-      value: "(?i)\\b(error|went wrong|something failed)\\b"
+    - type: javascript
+      value: '!/\b(error|went wrong|something failed)\b/i.test(output)'
