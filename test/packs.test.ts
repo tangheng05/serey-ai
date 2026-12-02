@@ -159,3 +159,8 @@ test('dashboard guide links the plans for users without a platform', () => {
 test('domains guide does not claim it cannot change the platform', () => {
   assert.ok(!realPacks.find((p) => p.id === 'domains')!.guide.includes('cannot see or change the platform'))
 })
+
+test('Substack stages go to the migration pack for the owner only', () => {
+  assert.equal(pickPack('/social-media-owners', 'SUBSTACK_EMAIL', user([5]), 5, realPacks).id, 'migration')
+  assert.equal(pickPack('/social-media-owners', 'SUBSTACK_EMAIL', user([7]), 5, realPacks).id, 'dashboard')
+})

@@ -283,3 +283,11 @@ test('signed-in agent gets its notes in the instructions', async () => {
   await agent.generate({ prompt: 'hi' })
   assert.match(JSON.stringify(model.doGenerateCalls[0].prompt), /- \[5\] \\"likes tea\\"/)
 })
+
+test('describeScreen covers the Substack stages', () => {
+  for (const k of ['UPLOAD', 'SORT', 'REVIEW', 'IMPORTING', 'BILLING', 'EMAIL', 'DONE']) {
+    const d = describeScreen('/social-media-owners', `SUBSTACK_${k}`)!
+    assert.match(d, /Substack/)
+    assert.match(d, /owner/)
+  }
+})

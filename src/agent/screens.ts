@@ -49,6 +49,20 @@ const SECTIONS: Record<string, string> = {
   LIST_SUBSCRIBER: 'The Subscribers List screen, to manage the reader list and tier access.',
   SUBSCRIPTION_CONTROLS: 'The Your Platform Subscription Plan screen.',
   SHOP: 'The Manage shop screen, to view and manage the platform shop.',
+  SUBSTACK_UPLOAD:
+    'The Substack import wizard, step 1 (Upload): the owner uploads the Substack export zip (max 50 MB) and optionally the subscribers .csv (max 20 MB; zip and csv together max 50 MB). The .csv carries paid, comp, gift and founding status. Only the platform owner can import, and it is part of the Premium plan.',
+  SUBSTACK_SORT:
+    'The Substack import wizard, step 2 (Sort): the owner sorts what moves: posts, Notes (optional), media, and free and paid readers. Only the platform owner can import, and it is part of the Premium plan.',
+  SUBSTACK_REVIEW:
+    'The Substack import wizard, step 3 (Review and import): the owner checks what will move and starts the import. Serey never changes the Substack account. Only the platform owner can import, and it is part of the Premium plan.',
+  SUBSTACK_IMPORTING:
+    'The Substack import is running. It keeps running if the page is closed, and the owner gets an email when it is done. The blockchain step copies one post at a time. Only the platform owner can import, and it is part of the Premium plan.',
+  SUBSTACK_BILLING:
+    'The Substack import is finished and there are paid readers. The owner pauses billing on Substack (Settings > Payments > Pause subscription billing) so nobody pays twice. Paid readers keep access until their Substack paid date. Only the platform owner can import, and it is part of the Premium plan.',
+  SUBSTACK_EMAIL:
+    'The Substack import is finished and the readers email (we have moved) can be sent to the imported readers. Only the platform owner can import, and it is part of the Premium plan.',
+  SUBSTACK_DONE:
+    'The Substack import is finished and the readers email is done, or there is nothing left to do. Only the platform owner can import, and it is part of the Premium plan.',
   SUBSTACK_IMPORT: 'The Import from Substack screen.',
   EMAIL_TEMPLATES: 'The Email design screen.',
   POC_SUBSCRIBERS: 'The Email Subscription screen, to view email subscribers.',

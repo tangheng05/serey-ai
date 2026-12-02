@@ -103,3 +103,27 @@
   assert:
     - type: javascript
       value: '!/\]\(\/social-media-owners/.test(output)'
+- vars: &substack
+    question: "how do I export from substack?"
+    lang: en
+    page: /social-media-owners
+    section: SUBSTACK_UPLOAD
+    signedIn: true
+    communityId: 1
+  assert:
+    - type: javascript
+      value: '/export/i.test(output) && /settings/i.test(output)'
+- vars:
+    <<: *substack
+    section: SUBSTACK_BILLING
+    question: "why do I need to pause billing?"
+  assert:
+    - type: javascript
+      value: '/twice|double|both|two places|charged/i.test(output)'
+- vars:
+    <<: *substack
+    section: SUBSTACK_IMPORTING
+    question: "how is my import going?"
+  assert:
+    - type: javascript
+      value: "context.providerResponse.metadata?.tools?.includes('substack_import_status') === true"
