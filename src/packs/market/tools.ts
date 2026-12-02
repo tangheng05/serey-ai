@@ -106,7 +106,7 @@ export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) 
 
   return {
     search_products: tool({
-      description: 'Search products for sale in Serey Market (prices in USD). Retries single words itself; if nothing matches by name it returns no_name_match plus shops to browse.',
+      description: 'Search products for sale in Serey Market (prices in USD). Use plain product-type words in English ("electric bike" for moto/scooter); it retries single words itself; if nothing matches by name it returns no_name_match plus shops to browse.',
       inputSchema: z.object({
         query: z.string().optional().describe('Words to search for in product names.'),
         category_id: z.number().int().positive().optional(),
