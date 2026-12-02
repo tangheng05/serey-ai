@@ -1,6 +1,7 @@
 import type { Db } from '../db/client.ts'
 import { chunkHash, chunkHeading, contextualText, type KnowledgeDoc } from './chunk.ts'
 import type { Embedder } from './embedder.ts'
+import { fetchPageDocs } from './pages.ts'
 import { markSiteFresh, resolveSite, type SiteResolution } from './site.ts'
 import { loadSources } from './sources.ts'
 import { applyChunkChanges, listChunkHashes, type StoredChunk } from './store.ts'
@@ -13,6 +14,7 @@ export async function syncKnowledge(opts: {
   packsDir: string
   dryRun?: boolean
   site?: { url: string; fetch?: typeof fetch }
+  pagesBaseUrl?: string
 }): Promise<{ upload: number; remove: number; site?: Pick<SiteResolution, 'source' | 'version' | 'reason'> }> {
   const { db, embedder } = opts
   let sources = await loadSources({ knowledgeDir: opts.knowledgeDir, packsDir: opts.packsDir })
@@ -24,6 +26,11 @@ export async function syncKnowledge(opts: {
     sources = [...sources.filter((d) => !replaced.has(d.fields.source)), ...site.docs]
     siteInfo = { source: site.source, version: site.version, reason: site.reason }
     if (site.source === 'none') keepPrefixes = ['help/', 'faq/']
+  }
+  if (opts.pagesBaseUrl) {
+    const pages = await fetchPageDocs(opts.pagesBaseUrl, undefined, opts.site?.fetch)
+    sources = [...sources, ...pages.docs]
+    keepPrefixes = [...keepPrefixes, ...pages.failed.map((p) => `page/${p}`)]
   }
   const desired: KnowledgeDoc[] = sources.map((d) => ({
     ...d,

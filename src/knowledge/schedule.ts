@@ -45,7 +45,7 @@ export function scheduleSiteSync(opts: {
     const started = Date.now()
     try {
       const locked = await withSiteLock(db, () =>
-        syncKnowledge({ db, embedder, knowledgeDir, packsDir, site: { url: config.siteKnowledgeUrl, fetch: opts.fetch } }),
+        syncKnowledge({ db, embedder, knowledgeDir, packsDir, site: { url: config.siteKnowledgeUrl, fetch: opts.fetch }, pagesBaseUrl: new URL(config.siteKnowledgeUrl).origin }),
       )
       if (!locked.ran) return console.log(JSON.stringify({ evt: 'site_knowledge_skipped', reason: 'locked' }))
       const result: SyncResult = locked.value
