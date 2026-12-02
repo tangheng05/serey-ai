@@ -22,6 +22,7 @@ try {
       packsDir: fileURLToPath(new URL('../src/packs', import.meta.url)),
       dryRun: process.argv.includes('--dry-run'),
       site: { url: siteUrl },
+      pagesBaseUrl: new URL(siteUrl).origin,
     }),
   )
   if (!locked.ran) {
