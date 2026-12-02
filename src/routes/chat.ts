@@ -17,6 +17,7 @@ import { packs as registeredPacks } from '../packs/index.ts'
 import { pickPack } from '../packs/pick.ts'
 import { claimTurn, conversationExists, finishTurn, loadConversationState } from '../db/conversations.ts'
 import { parseChatRequest } from '../chat/request.ts'
+import { trimOldToolOutputs } from '../chat/trim.ts'
 import { withDraft } from '../chat/draft.ts'
 import { applyApprovals } from '../chat/approvals.ts'
 import { rateLimited, resolveOwner } from '../chat/resolve-owner.ts'
@@ -80,7 +81,17 @@ export function chatRoute(deps: AppDeps): Hono {
 
     const pack = pickPack(body.page, body.section, identity, body.communityId, deps.packs ?? registeredPacks)
 
-    if ((await usedToday(db, owner)) >= config.dailyTokenBudget) {
+    // Started now so the budget lookup, help search and agent setup overlap.
+    const used = usedToday(db, owner)
+    const text = body.message?.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join(' ') ?? ''
+    const help = search ? prefetchHelp(text, body.lang, search) : Promise.resolve([])
+    const agentP = buildAgent(
+      { pack, identity, lang: body.lang, page: body.page, section: body.section, communityId: body.communityId, conversationId: body.id, owner },
+      deps,
+    )
+    agentP.catch(() => {})
+
+    if ((await used) >= config.dailyTokenBudget) {
       const reply: UIMessage = { id: randomUUID(), role: 'assistant', parts: [{ type: 'text', text: OVER_BUDGET[body.lang] }] }
       const all = [...settleReply(messages), reply]
       const version = await claimTurn(db, body.id, owner, pack.id, all, state?.version ?? null, TURN_LOCK_MS)
@@ -96,18 +107,12 @@ export function chatRoute(deps: AppDeps): Hono {
       return createUIMessageStreamResponse({ stream })
     }
 
-    // Runs alongside agent setup so the first model call already has the help results.
-    const text = body.message?.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join(' ') ?? ''
-    const help = search ? prefetchHelp(text, body.lang, search) : Promise.resolve([])
-    const agent = await buildAgent(
-      { pack, identity, lang: body.lang, page: body.page, section: body.section, communityId: body.communityId, conversationId: body.id, owner },
-      deps,
-    )
+    const agent = await agentP
 
     let uiMessages: UIMessage[]
     try {
       const forModel = withHelp(withDraft(messages.slice(-(HISTORY + 1)), body.draft), await help)
-      uiMessages = await validateUIMessages({ messages: forModel, tools: agent.tools })
+      uiMessages = trimOldToolOutputs(await validateUIMessages({ messages: forModel, tools: agent.tools }))
     } catch (err) {
       logError('invalid_messages', err, body.id)
       return c.json({ error: 'invalid_messages' }, 400)
