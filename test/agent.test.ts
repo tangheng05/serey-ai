@@ -127,6 +127,15 @@ test('model id defaults to config and honours pack model and effort', async () =
 
 const ctxLine = (s: string) => s.slice(s.lastIndexOf('Context: '))
 
+test('describeScreen covers the create-platform steps', () => {
+  for (const k of ['CREATE_NAME', 'CREATE_COUNTRY', 'CREATE_LOGO', 'CREATE_LANDING']) {
+    assert.match(describeScreen('/social-media-owners', k)!, /Create Your Platform/)
+  }
+  const name = describeScreen('/social-media-owners', 'CREATE_NAME')!
+  assert.match(name, /subdomain/i)
+  assert.match(name, /54/)
+})
+
 test('describeScreen: page, section wins, unknown is undefined', () => {
   assert.match(describeScreen('/social-media-owners/analytics')!, /Analytics/)
   assert.match(describeScreen('/social-media-owners', 'SUBSTACK_IMPORT')!, /Substack/)

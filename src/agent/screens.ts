@@ -18,6 +18,14 @@ const PAGES: Record<string, string> = {
 
 // Dashboard menu keys (fe constants.SOCIAL_MEDIA_OWNER_MENU) that social-media-owners/index.js renders; wording from each screen's own title.
 const SECTIONS: Record<string, string> = {
+  CREATE_NAME:
+    'The Create Your Platform wizard, step 1 of 4 (Name): Platform Name (letters, numbers and spaces only) and Subdomain (lowercase letters, numbers and hyphens, 1 to 54 characters, cannot start or end with a hyphen, no dots, cannot be only digits).',
+  CREATE_COUNTRY:
+    'The Create Your Platform wizard, step 2 of 4 (Country): choose the Parent Superhub/Country and the Category.',
+  CREATE_LOGO:
+    'The Create Your Platform wizard, step 3 of 4 (Logo): upload the Brand logo, Icon and Footer logo, with previews of where each is placed.',
+  CREATE_LANDING:
+    'The Create Your Platform wizard, step 4 of 4 (Landing): the homepage builder. The platform is already created at this point and Skip is available; phones skip this step.',
   CUSTOMIZE_LOGO: 'The Update Logo screen, to upload and customize the platform logo.',
   CUSTOMIZE_LANDING_PAGE: 'The Edit Homepage (or Create Homepage) screen, to design and publish the landing page.',
   CUSTOMIZE_NAVBAR: 'The Navbar Customization screen, to personalize the navigation bar for desktop and mobile.',
