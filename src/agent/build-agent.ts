@@ -73,7 +73,8 @@ export async function buildAgent(input: AgentInput, deps: AppDeps) {
     onError: () => {},
     providerOptions: {
       xai: {
-        promptCacheKey: conversationId,
+        // Shared per pack: the long instructions and tools prefix is the same for every conversation.
+        promptCacheKey: `serey-${pack.id}`,
         reasoningEffort: pack.reasoningEffort ?? config.defaultReasoningEffort,
       },
     },

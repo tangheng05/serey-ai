@@ -12,11 +12,17 @@ const fx = (n: string) => JSON.parse(readFileSync(new URL(`./fixtures/market/${n
 const anon = { identity: { kind: 'anonymous' }, communityId: undefined } as any
 const LEAKS = /\+855|seller@|shop@|b@example|Street 1|owner_user|shop_owner|seller_user|stripe|price_fake|owner_email|chat_id|creator|barcode/
 
+const FEATURED = [
+  { item_type: 'product', id: 134, title: 'necklace 5', price: '15.00000000', images: ['https://i/x.jpg'], discount_percentage: '0', shop_id: 19 },
+  { item_type: 'book', id: 12, title: 'Book', price: '8', images: [], discount_percentage: '10.00', discount_expires_at: null, shop_id: null },
+]
+
 const router = (c: { url: URL }) => {
   const p = c.url.pathname.replace('/api/v2', '')
   if (p === '/subscription/list-all-subscriptions') return json(fx('plans'))
   if (p.startsWith('/sereymarket/product-detail/')) return json(fx('product-detail'))
   if (p.startsWith('/sereymarket/product')) return json(fx('products'))
+  if (p === '/sereymarket/featured-products') return json({ items: FEATURED })
   if (p === '/sereymarket/shop-list') return json(fx('shop-list'))
   if (p === '/sereymarket/shops/global') return json(fx('shops-global'))
   if (p === '/sereymarket/shop-categories') return json(fx('shop-categories'))
@@ -126,15 +132,15 @@ test('get_product applies a live discount', async () => {
   assert.equal(r.old_price, 12)
 })
 
-test('list_shops uses the global list on the platform, flattens, hides deleted and caps at 6', async () => {
+test('list_shops uses the global list on the platform, flattens, hides deleted and caps at 12', async () => {
   const { tools, calls } = setup(anon)
   const r: any = await run(tools.list_shops, { query: 'x & y' })
   const paths = calls.map((c) => c.url.pathname)
   assert.deepEqual(paths, ['/api/v2/sereymarket/shop-categories', '/api/v2/sereymarket/shops/global'])
   assert.equal(calls[1].url.searchParams.get('search'), 'x & y')
-  assert.equal(r.shops.length, 6)
+  assert.equal(r.shops.length, 8)
   assert.deepEqual(r.shops[0], {
-    id: 1, name: 'Shop 1', category: 'Food', logo_url: 'https://img.test/shop1.png',
+    id: 1, name: 'Shop 1', category: 'Food', description: 'Shop description', logo_url: 'https://img.test/shop1.png',
     url: '/sereymarket?shop_id=1&cid=3', hours: '24 hours', open_now: true,
   })
   assert.equal(r.shops[1].open_now, false)
@@ -269,4 +275,14 @@ test('shop urls never carry cid=undefined', async () => {
   const r: any = await run(marketTools(ctx, createMarketCache()).list_shops, {})
   assert.equal(r.shops[0].url, '/sereymarket?shop_id=1')
   assert.doesNotMatch(JSON.stringify(r), /undefined/)
+})
+
+test('featured_products lists featured items with discounts and book urls', async () => {
+  const { tools, calls } = setup(anon)
+  const r: any = await run(tools.featured_products, {})
+  assert.equal(calls[0].url.searchParams.get('community_id'), '3')
+  assert.deepEqual(r.products.map((p: any) => [p.name, p.price, p.url]), [
+    ['necklace 5', 15, '/sereymarket/product/134?shop_id=19'],
+    ['Book', 7.2, '/sereymarket/product/12?type=book'],
+  ])
 })

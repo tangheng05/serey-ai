@@ -7,6 +7,7 @@ import { clean } from './redact.ts'
 const TTL_MS = 5 * 60 * 1000
 const MAX_ENTRIES = 200
 const MAX_RESULTS = 6
+const MAX_SHOPS = 12
 const CURRENCY = 'USD'
 const CAMBODIA_COMMUNITY_ID = 3 // its market lists shops from every community, so don't scope to it
 const WITHDRAWN_PLAN_TYPES = ['superhub']
@@ -59,7 +60,7 @@ function hoursOf(s: any) {
 export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) {
   const now = () => cache.now()
   const communityId = ctx.communityId === CAMBODIA_COMMUNITY_ID ? undefined : ctx.communityId
-  return {
+  const tools = {
     search_products: tool({
       description: 'Search products for sale in Serey Market. Only lists active products.',
       inputSchema: z.object({
@@ -90,7 +91,37 @@ export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) 
           })
           if (products.length === MAX_RESULTS) break
         }
-        return { products }
+        if (products.length || !query?.trim() || shop_id) return { products }
+        // No name matched: hand back the shops so the model can pick one by meaning in the same step.
+        const shops: any = await (tools.list_shops.execute as any)({}, { toolCallId: 'fallback', messages: [] })
+        return { products, ...(shops?.shops?.length ? { no_name_match: true, shops: shops.shops } : {}) }
+      },
+    }),
+
+    featured_products: tool({
+      description: 'The featured products and books shown on the shop home page, with current discounts.',
+      inputSchema: z.object({}),
+      execute: async () => {
+        const r = await get(ctx, cache, '/sereymarket/featured-products', { community_id: communityId ?? CAMBODIA_COMMUNITY_ID })
+        if (!r.ok) return { error: r.message }
+        const items = []
+        for (const p of (r.data.items ?? []) as any[]) {
+          if (!live(p)) continue
+          const pr = priced(p, now())
+          if (!pr) continue
+          const book = p.item_type === 'book'
+          items.push({
+            id: p.id,
+            name: clean(p.title, 200, 'Product'),
+            ...(book ? { kind: 'book' } : {}),
+            ...pr,
+            currency: CURRENCY,
+            image_url: first(p.images),
+            url: book ? `/sereymarket/product/${p.id}?type=book` : productUrl(p.id, p.shop_id),
+          })
+          if (items.length === MAX_RESULTS) break
+        }
+        return { products: items }
       },
     }),
 
@@ -154,12 +185,13 @@ export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) 
             id: s.id,
             name: clean(s.name, 120, 'Shop'),
             category: names.get(Number(s.shop_category_id)) ?? '',
+            ...(s.description ? { description: clean(s.description, 120) } : {}),
             logo_url: first(s.image),
             url: `/sereymarket?shop_id=${s.id}${s.community_id ? `&cid=${s.community_id}` : ''}`,
             ...(hours ? { hours } : {}),
             ...(typeof s.is_open === 'boolean' ? { open_now: s.is_open } : {}),
           })
-          if (shops.length === MAX_RESULTS) break
+          if (shops.length === MAX_SHOPS) break
         }
         return { shops }
       },
@@ -192,4 +224,5 @@ export function marketTools(ctx: ToolContext, cache: MarketCache = sharedCache) 
       },
     }),
   }
+  return tools
 }

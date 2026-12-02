@@ -112,7 +112,7 @@ test('agent searches then answers, and sends cache key and effort', async () => 
   assert.match(JSON.stringify(model.doGenerateCalls[1].prompt), /"source":"S"/)
   assert.equal(model.doGenerateCalls.length, 2)
   for (const call of model.doGenerateCalls) {
-    assert.deepEqual(call.providerOptions?.xai, { promptCacheKey: 'conv-1', reasoningEffort: 'low' })
+    assert.deepEqual(call.providerOptions?.xai, { promptCacheKey: 'serey-test', reasoningEffort: 'low' })
   }
 })
 
