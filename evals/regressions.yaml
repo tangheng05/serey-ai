@@ -116,10 +116,10 @@
 - vars:
     <<: *substack
     section: SUBSTACK_BILLING
-    question: "why do I need to pause billing?"
+    question: "why do I need to pause Substack billing before inviting paid readers?"
   assert:
     - type: javascript
-      value: '/twice|double|both|two places|charged/i.test(output)'
+      value: '/twice|double|two times|two places|both (substack|places|platforms)/i.test(output) && /charg|bill|pay/i.test(output)'
 - vars:
     <<: *substack
     section: SUBSTACK_IMPORTING

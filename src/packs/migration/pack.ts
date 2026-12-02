@@ -11,7 +11,16 @@ import { migrationActionApproval, migrationActionTools, migrationReadTools } fro
 export const migration: Pack = {
   id: 'migration',
   pages: ['/social-media-owners/community-settings'],
-  sections: ['SUBSTACK_IMPORT', ...['UPLOAD', 'SORT', 'REVIEW', 'IMPORTING', 'BILLING', 'EMAIL', 'DONE'].map((k) => `SUBSTACK_${k}`)],
+  sections: [
+    'SUBSTACK_IMPORT',
+    'SUBSTACK_UPLOAD',
+    'SUBSTACK_SORT',
+    'SUBSTACK_REVIEW',
+    'SUBSTACK_IMPORTING',
+    'SUBSTACK_BILLING',
+    'SUBSTACK_EMAIL',
+    'SUBSTACK_DONE',
+  ],
   access: 'owner',
   greeting: {
     en: 'Hi! I can help you move your Substack to your platform. What would you like to do?',

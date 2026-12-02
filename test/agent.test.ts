@@ -289,5 +289,6 @@ test('describeScreen covers the Substack stages', () => {
     const d = describeScreen('/social-media-owners', `SUBSTACK_${k}`)!
     assert.match(d, /Substack/)
     assert.match(d, /owner/)
+    assert.match(d, /Premium/)
   }
 })
