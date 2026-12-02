@@ -76,6 +76,21 @@ test('jwt resolves to user, sends headers, and caches for 10 minutes', async () 
   assert.equal(calls.length, first * 2)
 })
 
+test('a platform the cached user does not own triggers a fresh lookup', async () => {
+  const { f, calls } = fakeFetch()
+  let t = 0
+  const deps = { config: loadConfig(env), fetch: f, now: () => t }
+  await resolveIdentity({ jwt: 'jwt-new', ip: 'x', communityId: 42 }, deps)
+  const first = calls.length
+  await resolveIdentity({ jwt: 'jwt-new', ip: 'x', communityId: 99 }, deps)
+  assert.equal(calls.length, first, 'not again within a minute')
+  t += 61 * 1000
+  await resolveIdentity({ jwt: 'jwt-new', ip: 'x', communityId: 42 }, deps)
+  assert.equal(calls.length, first, 'owned platform uses the cache')
+  await resolveIdentity({ jwt: 'jwt-new', ip: 'x', communityId: 99 }, deps)
+  assert.equal(calls.length, first * 2)
+})
+
 test('custom token header carries a Bearer jwt', async () => {
   const { f, calls } = fakeFetch()
   const config = loadConfig({ ...env, SEREY_API_TOKEN_HEADER: 'x-api-token' })

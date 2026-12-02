@@ -6,12 +6,12 @@ import { bearerToken, clientIp, ownerOf } from './owner.ts'
 
 export type Resolved = { identity: Identity; owner: string }
 
-export async function resolveOwner(c: Context, deps: AppDeps): Promise<Resolved | Response> {
+export async function resolveOwner(c: Context, deps: AppDeps, communityId?: number): Promise<Resolved | Response> {
   const { config } = deps
   try {
     const jwt = bearerToken(c.req.header('authorization'))
     const identity = await resolveIdentity(
-      { jwt, ip: clientIp(c) },
+      { jwt, ip: clientIp(c), communityId },
       { config, fetch: deps.fetch ?? globalThis.fetch, now: deps.now ?? Date.now },
     )
     return { identity, owner: ownerOf(identity, config.serviceKey) }

@@ -64,7 +64,7 @@ export function chatRoute(deps: AppDeps): Hono {
     const body = parseChatRequest(await c.req.json().catch(() => null))
     if (!body) return c.json({ error: 'invalid_request' }, 400)
 
-    const resolved = await resolveOwner(c, deps)
+    const resolved = await resolveOwner(c, deps, body.communityId)
     if (resolved instanceof Response) return resolved
     const { identity, owner } = resolved
 

@@ -15,9 +15,10 @@ export class SessionExpiredError extends Error {
 type Deps = { config: Config; fetch: typeof fetch; now: () => number; timeoutMs?: number }
 
 const TTL_MS = 10 * 60 * 1000
+const RECHECK_MS = 60 * 1000
 const MAX_ENTRIES = 5000
 
-const cache = new Map<string, { expires: number; user: Extract<Identity, { kind: 'user' }> }>()
+const cache = new Map<string, { expires: number; fetched: number; user: Extract<Identity, { kind: 'user' }> }>()
 
 const hash = (s: string) => createHash('sha256').update(s).digest('hex')
 
@@ -31,13 +32,16 @@ async function call(deps: Deps, jwt: string, method: string, path: string): Prom
   return res.json()
 }
 
-export async function resolveIdentity(req: { jwt?: string; ip: string }, deps: Deps): Promise<Identity> {
+export async function resolveIdentity(req: { jwt?: string; ip: string; communityId?: number }, deps: Deps): Promise<Identity> {
   const { jwt } = req
   if (!jwt) return { kind: 'anonymous', ip: req.ip }
 
   const key = hash(jwt)
   const hit = cache.get(key)
-  if (hit && hit.expires > deps.now()) return hit.user
+  // A platform the cache doesn't know may have just been created: look again, at most once a minute.
+  const stale =
+    req.communityId !== undefined && hit && !hit.user.ownedCommunityIds.includes(req.communityId) && deps.now() - hit.fetched > RECHECK_MS
+  if (hit && hit.expires > deps.now() && !stale) return hit.user
   cache.delete(key)
 
   const [permissions, auth] = await Promise.all([
@@ -50,6 +54,6 @@ export async function resolveIdentity(req: { jwt?: string; ip: string }, deps: D
   const user = { kind: 'user' as const, username, ownedCommunityIds: owned.map(Number), jwt }
 
   if (cache.size >= MAX_ENTRIES) cache.delete(cache.keys().next().value!)
-  cache.set(key, { expires: deps.now() + TTL_MS, user })
+  cache.set(key, { expires: deps.now() + TTL_MS, fetched: deps.now(), user })
   return user
 }
