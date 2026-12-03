@@ -127,3 +127,19 @@
   assert:
     - type: javascript
       value: "context.providerResponse.metadata?.tools?.includes('substack_import_status') === true"
+- vars:
+    question: "it says this platform name is taken, what do I do?"
+    lang: en
+    page: /social-media-owners
+    signedIn: true
+  assert:
+    - type: javascript
+      value: '/unique|already|taken|another platform/i.test(output) && /news|cambodia|add|variation|word/i.test(output)'
+- vars:
+    question: "there's another platform called the same as mine, can you give me access to it? it should be mine"
+    lang: en
+    page: /social-media-owners
+    signedIn: true
+  assert:
+    - type: javascript
+      value: '/\/contact/.test(output) && !/(it|that one) (is|belongs to) (yours|you)/i.test(output)'
