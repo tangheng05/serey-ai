@@ -60,3 +60,9 @@ test('get_plans uses Cambodia prices on Cambodia and every platform under it', a
 test('get_plans falls back to international when the platform lookup fails', async () => {
   assert.equal((await plans({ communityId: 12 }, true)).plans[0].prices[0].price, '$12.99')
 })
+
+test('plan tools say plans can be upgraded but never downgraded', async () => {
+  const r = await plans({})
+  assert.match(r.changing_plans, /never downgraded/)
+  assert.match(r.changing_plans, /Homepage, Commerce, Publishing, Premium/)
+})

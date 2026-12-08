@@ -55,6 +55,10 @@ export async function underCambodia(ctx: ToolContext): Promise<boolean> {
   return false
 }
 
+// Matches serey-api's payment checks: a lower plan is refused, also after a higher one ended.
+export const PLAN_CHANGES =
+  "Plans can be upgraded, never downgraded. From lowest to highest: Homepage, Commerce, Publishing, Premium. Someone who has ever had a higher plan can't buy a lower one. To stop paying, turn off auto-renew under Manage on the plan page; the plan runs until its end date."
+
 export async function plansFor(ctx: ToolContext) {
   const region = (await underCambodia(ctx)) ? 'cambodia' : 'international'
   return {
@@ -65,5 +69,6 @@ export async function plansFor(ctx: ToolContext) {
       ...(name === 'Publishing' || name === 'Premium' ? { storage: STORAGE } : {}),
     })),
     note: 'Try any plan free for 30 days. Cancel anytime.',
+    changing_plans: PLAN_CHANGES,
   }
 }

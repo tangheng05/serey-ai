@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { PLAN_CHANGES } from '../src/tools/plan-catalog.ts'
 import assert from 'node:assert/strict'
 import { dashboardTools } from '../src/packs/dashboard/tools.ts'
 import { planTools } from '../src/tools/plans.ts'
@@ -17,13 +18,13 @@ test('get_plan_status maps the subscription', async () => {
     json({ has_active_subscription: true, subscription_status: 'grace_period', days_until_expiry: 3, is_trial: false, subscription: { plan_name: 'Pro', plan_type: 'x' } }),
   )
   const r = await run((planTools(ctx).get_plan_status as any), {})
-  assert.deepEqual(r, { status: 'grace_period', plan_name: 'Pro', days_until_expiry: 3, is_trial: false })
+  assert.deepEqual(r, { status: 'grace_period', plan_name: 'Pro', days_until_expiry: 3, is_trial: false, changing_plans: PLAN_CHANGES })
   assert.equal(calls[0].url.pathname, '/api/v2/subscription/active')
 })
 
 test('get_plan_status with no subscription', async () => {
   const { ctx } = makeCtx(() => json({ has_active_subscription: false, subscription_status: 'none', days_until_expiry: null, is_trial: false, subscription: null }))
-  assert.deepEqual(await run((planTools(ctx).get_plan_status as any), {}), { status: 'none', plan_name: null, days_until_expiry: null, is_trial: false })
+  assert.deepEqual(await run((planTools(ctx).get_plan_status as any), {}), { status: 'none', plan_name: null, days_until_expiry: null, is_trial: false, changing_plans: PLAN_CHANGES })
 })
 
 test('get_plan_status relays the plain reason on failure', async () => {
