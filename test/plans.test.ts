@@ -66,3 +66,20 @@ test('plan tools say plans can be upgraded but never downgraded', async () => {
   assert.match(r.changing_plans, /never downgraded/)
   assert.match(r.changing_plans, /Homepage, Commerce, Publishing, Premium/)
 })
+
+test('renew_plan gives a Renew button only when the plan page would', async () => {
+  const { renewal } = await import('../src/tools/plans.ts')
+  const sub = { plan_name: 'Publishing', plan_type: 'publishing' }
+  const ended = renewal({ subscription_status: 'expired', subscription: sub, is_recurring: false })
+  assert.equal(ended.can_renew, true)
+  assert.equal(ended.href, '/social-media-owners?renew=1&highlight_plan=publishing')
+  assert.equal(ended.label, 'Renew Publishing')
+  assert.equal(renewal({ subscription_status: 'grace_period', subscription: sub }).can_renew, true)
+  assert.equal(renewal({ subscription_status: 'active', subscription: sub, days_until_expiry: 5 }).can_renew, true)
+  assert.match(renewal({ subscription_status: 'active', subscription: sub, days_until_expiry: 20 }).reason ?? "", /7 days before/)
+  assert.match(renewal({ subscription_status: 'active', subscription: sub, is_recurring: true }).reason ?? "", /renews by itself/)
+  assert.match(renewal({ subscription_status: 'grace_period', subscription: sub, is_recurring: true }).reason ?? "", /payment failed/)
+  assert.equal(renewal({ subscription_status: 'expired', subscription: sub, is_recurring: true }).can_renew, true)
+  assert.equal(renewal({ subscription_status: 'none' }).can_renew, false)
+  assert.equal(renewal({ subscription_status: 'active', subscription: sub, is_trial: true }).href, '/social-media-owners?renew=1')
+})
