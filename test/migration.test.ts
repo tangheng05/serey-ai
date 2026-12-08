@@ -17,6 +17,7 @@ const IMPORT = {
   id: 1, community_id: 42, status: 'COMPLETED',
   posts: { counts: { total: 10 } }, subscribers: { counts: { total: 5 } },
   media_items: [{ id: 1, kind: 'image', title: 'a', stage: 'done', percent: 100 }], last_error: null,
+  chain_status: 'DONE', campaign_status: 'DRAFT', billing_paused_at: '2026-12-08T00:00:00Z', source_domain: 'www.writer.com',
 }
 const CAMPAIGN = { campaign: { status: 'DRAFT', can_start: true, blockers: [] } }
 
@@ -42,6 +43,7 @@ test('pack matches the community settings page and the section, for owners only'
   const pick = (page: string, section?: string, id: any = owner, cid: number | undefined = 42) => pickPack(page, section, id, cid, packs).id
   assert.equal(pick('/social-media-owners/community-settings'), 'migration')
   assert.equal(pick('/social-media-owners', 'SUBSTACK_IMPORT'), 'migration')
+  assert.equal(pick('/social-media-owners/domains/custom', 'SUBSTACK_DOMAIN'), 'migration')
   assert.equal(pick('/social-media-owners'), 'domains')
   assert.equal(pick('/social-media-owners', undefined, { ...owner, ownedCommunityIds: [] }), 'dashboard')
   assert.equal(pick('/social-media-owners/community-settings', undefined, { ...owner, ownedCommunityIds: [] }), 'dashboard')
@@ -58,6 +60,7 @@ test('status, report and email status read the import', async () => {
   const s: any = await run(read.substack_import_status)
   assert.equal(s.status, 'COMPLETED')
   assert.deepEqual(s.posts, { total: 10 })
+  assert.deepEqual([s.chain_status, s.campaign_status, s.billing_paused, s.source_domain], ['DONE', 'DRAFT', true, 'www.writer.com'])
   assert.deepEqual(await run(read.substack_import_report), { report: { posts: 10 }, problems: ['one'] })
   assert.deepEqual(await run(read.readers_email_status), { campaign_status: 'DRAFT', can_start: true, blockers: [], preview: { subject: 'We moved' } })
   assert.equal(writes().length, 0)
@@ -112,4 +115,10 @@ test('without a community nothing is called', async () => {
   assert.ok(((await run(read.substack_import_status)) as any).error)
   assert.ok(((await run(act.cancel_substack_import)) as any).error)
   assert.equal(calls.length, 0)
+})
+
+test('status says when billing is not paused and there is no own domain', async () => {
+  const { read } = setup({ imp: { ...IMPORT, billing_paused_at: null, source_domain: undefined } })
+  const s: any = await run(read.substack_import_status)
+  assert.deepEqual([s.billing_paused, s.source_domain], [false, null])
 })

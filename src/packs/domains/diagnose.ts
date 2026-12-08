@@ -65,6 +65,8 @@ async function lookup(deps: DiagnoseDeps, run: () => Promise<string[]>): Promise
   }
 }
 
+const SUBSTACK = /(^|\.)substack(-custom-domains)?\.com$/
+
 const FLATTENING = new Set(['cloudflare', 'namecheap', 'porkbun'])
 
 const addresses = async (deps: DiagnoseDeps, name: string) => {
@@ -109,6 +111,9 @@ async function diagnoseOne(deps: DiagnoseDeps, e: Expected, domain: string, regi
     return { ...base, found: [], ok: false, hint: TRY_AGAIN }
   }
   if (found.some((f) => norm(f) === norm(e.expected))) return { ...base, found, ok: true, hint: null }
+  if (found.some((f) => SUBSTACK.test(norm(f)))) {
+    return { ...base, found, ok: false, hint: `This still points to Substack. Replace it with \`${e.expected}\`.` }
+  }
   if (found.length) {
     return { ...base, found, ok: false, hint: `This record points to \`${found[0]}\`; change it to \`${e.expected}\`.` }
   }

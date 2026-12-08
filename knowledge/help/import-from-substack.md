@@ -9,6 +9,7 @@ Bring your Substack posts and readers over to your Serey platform.
 3. Choose a category for each post: Then choose Review and import. You can close the page; we'll email you when it's done.
 4. Pause paid subscriptions on Substack: If you have paid readers, open Substack Settings › Payments and click Pause next to Pause subscription billing. The video shows how.
 5. Email your readers: Send your readers the email about your move.
+6. Keep your old links (optional): If your Substack used your own domain, choose Connect under Keep your old Substack links. Add the DNS records we show where you bought the domain. Once it is live, old post links open your posts on Serey, and you can remove the domain in Substack Settings › Domain. No own domain? Skip this step.
 
 [Open my dashboard](/social-media-owners/community-settings)
 

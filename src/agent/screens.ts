@@ -63,6 +63,8 @@ const SECTIONS: Record<string, string> = {
     'The Substack import is finished and the readers email (we have moved) can be sent to the imported readers. Only the platform owner can import, and it is part of the Premium plan.',
   SUBSTACK_DONE:
     'The Substack import is finished and the readers email is done, or there is nothing left to do. Only the platform owner can import, and it is part of the Premium plan.',
+  SUBSTACK_DOMAIN:
+    "The Keep your old Substack links step: the owner connects their own Substack domain to this platform, swaps Substack's DNS records for Serey's where they bought the domain, then removes it in Substack under Settings > Domain. A substack.com address can't move. Only the platform owner can import, and it is part of the Premium plan.",
   SUBSTACK_IMPORT: 'The Import from Substack screen.',
   EMAIL_TEMPLATES: 'The Email design screen.',
   POC_SUBSCRIBERS: 'The Email Subscription screen, to view email subscribers.',

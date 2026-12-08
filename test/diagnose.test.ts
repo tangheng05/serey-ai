@@ -66,6 +66,13 @@ test('points elsewhere', async () => {
   assert.deepEqual(r.records[0].found, ['old.host.net'])
 })
 
+test('a record still on Substack says so', async () => {
+  const r = await diagnose('www.example.com', { cname: { 'www.example.com': ['target.substack-custom-domains.com.'] } })
+  assert.equal(r.records[0].hint, 'This still points to Substack. Replace it with `edge.serey.io`.')
+  const s = await diagnose('www.example.com', { cname: { 'www.example.com': ['writer.substack.com'] } })
+  assert.match(s.records[0].hint, /still points to Substack/)
+})
+
 test('doubled host', async () => {
   const r = await diagnose('www.example.com', { cname: { 'www.example.com.example.com': ['edge.serey.io'] } })
   assert.equal(r.records[0].hint, 'Type only `www` as the name; your registrar adds the domain itself.')

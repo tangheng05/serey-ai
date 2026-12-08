@@ -32,13 +32,16 @@ export function migrationReadTools(ctx: ToolContext) {
 
   return {
     substack_import_status: tool({
-      description: "Show the progress of the owner's Substack import: status, post and reader counts, media and any error.",
+      description: "Show the owner's Substack import: status, post and reader counts, media, any error, the blockchain step, the readers email, whether Substack billing is paused, and the writer's own Substack domain (source_domain).",
       inputSchema: z.object({}),
       execute: scoped(async (id) => {
         const own = await ownImport(ctx, id)
         if (!('row' in own)) return own
-        const { status, posts, subscribers, media_items, last_error } = own.row
-        return { status, posts: posts?.counts, subscribers: subscribers?.counts, media_items, last_error }
+        const { status, posts, subscribers, media_items, last_error, chain_status, campaign_status, billing_paused_at, source_domain } = own.row
+        return {
+          status, posts: posts?.counts, subscribers: subscribers?.counts, media_items, last_error,
+          chain_status, campaign_status, billing_paused: Boolean(billing_paused_at), source_domain: source_domain ?? null,
+        }
       }),
     }),
     substack_import_report: tool({

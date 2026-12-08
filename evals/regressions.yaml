@@ -128,6 +128,34 @@
     - type: javascript
       value: "context.providerResponse.metadata?.tools?.includes('substack_import_status') === true"
 - vars:
+    <<: *substack
+    section: SUBSTACK_DOMAIN
+    question: "how do I keep my old substack links working?"
+  assert:
+    - type: javascript
+      value: '/connect/i.test(output) && /dns|record/i.test(output) && /substack/i.test(output)'
+- vars:
+    <<: *substack
+    section: SUBSTACK_DOMAIN
+    question: "my substack is on www.writer.com, connect it here please"
+  assert:
+    - type: javascript
+      value: "context.providerResponse.metadata?.tools?.includes('connect_custom_domain') === true"
+- vars:
+    <<: *substack
+    section: SUBSTACK_DOMAIN
+    question: "I swapped the records for www.writer.com, is it working yet?"
+  assert:
+    - type: javascript
+      value: "context.providerResponse.metadata?.tools?.includes('diagnose_custom_domain') === true"
+- vars:
+    <<: *substack
+    section: SUBSTACK_DOMAIN
+    question: "my blog is writer.substack.com, can I move that address?"
+  assert:
+    - type: javascript
+      value: "!context.providerResponse.metadata?.tools?.includes('connect_custom_domain') && /can.?t|cannot|not possible|belongs to substack/i.test(output)"
+- vars:
     question: "it says this platform name is taken, what do I do?"
     lang: en
     page: /social-media-owners

@@ -20,6 +20,7 @@ export const migration: Pack = {
     'SUBSTACK_BILLING',
     'SUBSTACK_EMAIL',
     'SUBSTACK_DONE',
+    'SUBSTACK_DOMAIN',
   ],
   access: 'owner',
   greeting: {

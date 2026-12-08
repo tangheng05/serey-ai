@@ -285,7 +285,7 @@ test('signed-in agent gets its notes in the instructions', async () => {
 })
 
 test('describeScreen covers the Substack stages', () => {
-  for (const k of ['UPLOAD', 'SORT', 'REVIEW', 'IMPORTING', 'BILLING', 'EMAIL', 'DONE']) {
+  for (const k of ['UPLOAD', 'SORT', 'REVIEW', 'IMPORTING', 'BILLING', 'EMAIL', 'DOMAIN', 'DONE']) {
     const d = describeScreen('/social-media-owners', `SUBSTACK_${k}`)!
     assert.match(d, /Substack/)
     assert.match(d, /owner/)
