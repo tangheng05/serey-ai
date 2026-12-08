@@ -38,7 +38,8 @@ export function expectedRecords(d: any): Expected[] {
   const out: Expected[] = []
   if (d.cname_target) out.push({ type: 'CNAME', host: d.domain, expected: d.cname_target })
   const ov = d.ownership_verification
-  if (ov?.name && ov?.value) out.push({ type: String(ov.type || 'TXT').toUpperCase() === 'CNAME' ? 'CNAME' : 'TXT', host: ov.name, expected: ov.value })
+  // The CNAME also proves ownership; the TXT only matters without one.
+  if (!d.cname_target && ov?.name && ov?.value) out.push({ type: String(ov.type || 'TXT').toUpperCase() === 'CNAME' ? 'CNAME' : 'TXT', host: ov.name, expected: ov.value })
   for (const rec of d.validation_records ?? []) {
     const host = rec?.txt_name ?? rec?.name
     const value = rec?.txt_value ?? rec?.value

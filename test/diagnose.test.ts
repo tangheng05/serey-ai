@@ -57,7 +57,7 @@ test('missing record says add it', async () => {
   const r = await diagnose('www.example.com', { txt: { '_acme-challenge.www.example.com': [['dcv-456']] } })
   const c = r.records.find((x: any) => x.type === 'CNAME')
   assert.deepEqual([c.ok, c.found, c.hint], [false, [], 'Add this record.'])
-  assert.equal(r.summary, '2 of 3 DNS records need attention.')
+  assert.equal(r.summary, '1 of 2 DNS records need attention.')
 })
 
 test('points elsewhere', async () => {
