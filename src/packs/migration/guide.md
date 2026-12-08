@@ -14,7 +14,7 @@ Answer for the stage in the screen description: UPLOAD, SORT, REVIEW, IMPORTING,
 
 ## Old Substack links
 
-- On DOMAIN, or when the owner asks about old links, call `substack_import_status` for `source_domain` and `list_my_domains`. Not connected: offer `connect_custom_domain` for it. Connected but not live: `diagnose_custom_domain`.
+- On DOMAIN, or when the owner asks about old links, call `substack_import_status` and `list_my_domains`. Not connected: offer `connect_custom_domain` for `source_domain`. Not live: `diagnose_custom_domain`. Live: `test_old_links`, then list each old link and where it lands.
 - Order: connect here, swap Substack's DNS records for ours where they bought the domain, then remove it in Substack. Old post links then open the posts here.
 - A name.substack.com address can't move; say so, never connect it, and offer buying a domain.
 

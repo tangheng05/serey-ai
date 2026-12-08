@@ -4,6 +4,7 @@ import { dashboard } from '../dashboard/pack.ts'
 import { dashboardTools } from '../dashboard/tools.ts'
 import { domainReadTools } from './tools/read.ts'
 import { domainActionApproval, domainActionTools } from './tools/actions.ts'
+import { migrationReadTools } from '../migration/tools.ts'
 
 // kh and nl copy is machine-written and needs native review.
 export const domains: Pack = {
@@ -30,6 +31,10 @@ export const domains: Pack = {
     },
   ],
   guide: dashboard.guide + '\n' + readFileSync(new URL('./guide.md', import.meta.url), 'utf8'),
-  tools: (ctx) => ({ ...dashboardTools(ctx), ...domainReadTools(ctx), ...domainActionTools(ctx) }),
+  tools: (ctx) => {
+    // A writer moving from Substack asks about old links here too.
+    const { substack_import_status, test_old_links } = migrationReadTools(ctx)
+    return { ...dashboardTools(ctx), ...domainReadTools(ctx), ...domainActionTools(ctx), substack_import_status, test_old_links }
+  },
   toolApproval: domainActionApproval,
 }
