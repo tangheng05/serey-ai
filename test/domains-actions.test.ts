@@ -117,7 +117,6 @@ test('outputs have the documented shapes', async () => {
     phase: 'pending_dns',
     records: [
       { type: 'CNAME', host: 'www.example.com', value: 'cname.serey.io', verified: false },
-      { type: 'TXT', host: '_cf.www.example.com', value: 'own', verified: false },
       { type: 'TXT', host: '_acme.www.example.com', value: 'abc', verified: false },
     ],
   })
