@@ -6,6 +6,51 @@ Serey's AI service (support chat, guide bot, dashboard helper) on the xAI Grok A
 - Milestones: [docs/milestones.md](docs/milestones.md)
 - Deploy: [docs/deploy.md](docs/deploy.md)
 
+## Architecture
+
+```mermaid
+flowchart LR
+    browser["Browser<br/>MiniAIChat"] --> proxy["fe-serey-web<br/>Next API proxy"]
+    proxy -- "x-service-key<br/>+ user JWT" --> ai
+
+    subgraph ai["serey-ai (Hono, Node 24)"]
+        chat["/v1/chat"] --> pick["Pack picker<br/>by page"]
+        pick --> agent["ToolLoopAgent<br/>AI SDK 7"]
+        agent --> tools["Pack tools<br/>read / confirm"]
+        agent --> search["search_knowledge<br/>vector + FTS, RRF"]
+        search --> embed["bge-m3<br/>local embeddings"]
+    end
+
+    agent <--> grok["xAI Grok<br/>Responses API"]
+    tools -- "user's JWT" --> api["serey-api"]
+    ai --> pg[("Postgres + pgvector<br/>chats, knowledge, action log")]
+```
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant P as fe proxy
+    participant A as serey-ai
+    participant G as Grok
+    participant S as serey-api
+
+    U->>P: message
+    P->>A: POST /v1/chat (service key, JWT)
+    A->>A: pick pack, prefetch help search
+    A->>G: prompt + pack guide + tools
+    G-->>A: tool call (read)
+    A->>S: GET with user's JWT
+    S-->>A: data
+    G-->>A: tool call (confirm)
+    A-->>U: Confirm card (streamed)
+    U->>P: tap Confirm
+    P->>A: signed approval
+    A->>S: run the approved action
+    A-->>U: result card + reply
+```
+
+Pay, delete, email and DNS changes are always `confirm` tools: they only run with the user's signed approval, and the exact approved arguments are what run. serey-api stays the only source of account data and permissions.
+
 ## Run locally
 
 Needs Node 24 and Docker.
